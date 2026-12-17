@@ -87,3 +87,7 @@ swift run Tallow --snapshots snapshots
 the result of each check. Its sound checks need the binary to be inside an app bundle.
 
 The reasoning behind the design is in [docs/design.md](docs/design.md).
+
+## License
+
+Tallow is available under the [MIT License](LICENSE).
