@@ -16,6 +16,8 @@ import TallowCore
     private var staysOpenUntil = Date.distantPast
     private var minutes: Timer?
     private(set) var lastClose = "never closed"
+    /// Set by the self-check, so clicks made elsewhere during a run don't close the panel.
+    var ignoresOutsideClicks = false
 
     static var studyFile: URL {
         URL.applicationSupportDirectory.appending(path: "Tallow/study.json")
@@ -114,7 +116,7 @@ import TallowCore
         guard let button = item.button else { return }
         model.refreshClock()
         // When it opens by itself, a click already under way in another app shouldn't dismiss it.
-        popover.behavior = takingFocus ? .transient : .applicationDefined
+        popover.behavior = takingFocus && !ignoresOutsideClicks ? .transient : .applicationDefined
         staysOpenUntil = takingFocus ? .distantPast : Date() + 2
         if !popover.isShown {
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
@@ -126,7 +128,7 @@ import TallowCore
         }
         if outsideClicks == nil {
             outsideClicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
-                guard let self, Date() >= self.staysOpenUntil else { return }
+                guard let self, !self.ignoresOutsideClicks, Date() >= self.staysOpenUntil else { return }
                 self.lastClose = "click in another app"
                 self.popover.performClose(nil)
             }

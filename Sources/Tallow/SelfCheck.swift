@@ -19,6 +19,7 @@ import TallowCore
             await wait(1)
             let m = app.model
             m.settings.volume = 0
+            app.ignoresOutsideClicks = true
             // The panel closes when another app is in front, so wait for a turn with focus.
             for _ in 0..<10 where !(app.popover.isShown && NSApp.isActive) {
                 if app.popover.isShown { app.togglePanel(); await wait(0.5) }
@@ -85,22 +86,22 @@ import TallowCore
             check("dashboard opens, with a Dock icon", d.isVisible && NSApp.activationPolicy() == .regular)
             check("the panel's session was recorded", study.sessions.contains { $0.name == "Read chapter 4" })
             study.sessions.forEach { study.deleteSession($0.id) }
-            await fill(d, 550, 278, "Essay plan"); key(d, "\r", 36); await wait(0.4)
+            await fill(d, 550, 299, "Essay plan"); key(d, "\r", 36); await wait(0.4)
             check("typing a name and Return adds a session", study.sessions.map(\.name) == ["Essay plan"])
-            await click(d, 934, 360)
+            await click(d, 934, 383)
             check("play starts timing it", m.isRunning && m.activeSession?.name == "Essay plan")
             await wait(2.2)
             check("its time grows (\(study.sessions.first?.seconds ?? 0)s)", (study.sessions.first?.seconds ?? 0) >= 2)
             shoot(d, "live-dashboard", folder)
-            await click(d, 934, 360)
+            await click(d, 934, 383)
             check("pause works from the dashboard", m.isPaused)
-            await click(d, 908, 360)
+            await click(d, 904, 383)
             check("stop keeps the time", !m.engine.isActive && (study.sessions.first?.seconds ?? 0) >= 2)
-            await click(d, 328, 360)
+            await click(d, 328, 383)
             check("the circle marks it done", study.sessions.first?.done == true)
             await fill(d, 150, 411, "Biology"); key(d, "\r", 36); await wait(0.4)
             check("a subject can be added", study.subjects.map(\.name) == ["Biology"])
-            await click(d, 930, 64)
+            await click(d, 930, 57)
             shoot(d, "live-week", folder)
             let reread = StudyStore(url: studyFile)
             check("everything is saved to disk", reread.sessions == study.sessions && reread.subjects == study.subjects && !reread.sessions.isEmpty)

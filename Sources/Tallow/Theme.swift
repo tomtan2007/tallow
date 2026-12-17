@@ -8,6 +8,7 @@ enum Theme {
     static let paper = Color.white
     static let quiet = Color(nsColor: NSColor(hex: 0x6B6B6B))
     static let track = Color(nsColor: NSColor(hex: 0xF1F1F1))
+    static let line = Color(nsColor: NSColor(hex: 0xECECEC))
     static let blue = Color(nsColor: NSColor(hex: 0xBFD9F7))
     static let pink = Color(nsColor: NSColor(hex: 0xF9CBD3))
     static let green = Color(nsColor: NSColor(hex: 0xBFE6CF))

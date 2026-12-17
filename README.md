@@ -33,7 +33,7 @@ Name a session before you start it, and Tallow keeps track of the time you put i
 </p>
 
 - **Plan a day.** Add sessions, sort them by subject, press play to time one and tick it off when it is done.
-- **See when you studied.** The timeline shows each stretch of study from midnight to midnight. Pauses and Pomodoro breaks are not counted.
+- **See when you studied.** The timeline shows each stretch of study, and pointing at one tells you what it was. Pauses and Pomodoro breaks are not counted.
 - **See the month at a glance.** Each day is a pill that fills toward your daily goal.
 - **Compare a week.** Week view lines up seven days, with your total and daily average.
 

@@ -47,7 +47,7 @@ struct DashboardView: View {
 
     private var header: some View {
         HStack(alignment: .firstTextBaseline, spacing: 2) {
-            Text(title).font(.system(size: 26, weight: .light)).lineLimit(1).minimumScaleFactor(0.7)
+            Text(title).font(.title3.weight(.semibold)).lineLimit(1)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 12)
             if day != model.today { Button("Today") { day = model.today }.buttonStyle(QuietButtonStyle()) }
@@ -140,7 +140,7 @@ private struct MonthView: View {
         let seconds = model.study.seconds(on: day), isSelected = day == selected
         return Button { pick(day) } label: {
             VStack(spacing: 3) {
-                DayPill(study: model.study, day: day, goal: TimeInterval(model.settings.dailyGoal * 60))
+                DayPill(study: model.study, day: day, goal: TimeInterval(model.settings.dailyGoal * 60), today: model.today)
                     .frame(width: 14, height: 24)
                 Text("\(day.day)")
                     .font(.system(size: 11, weight: day == model.today ? .bold : .regular).monospacedDigit())
@@ -162,16 +162,16 @@ private struct DayPill: View {
     let study: StudyStore
     let day: Day
     let goal: TimeInterval
+    let today: Day
 
     var body: some View {
         let totals = study.totals(over: [day]), all = totals.values.reduce(0, +)
         let order = study.subjects.map { Optional($0.id) } + [nil]
         GeometryReader { geo in
-            let scale = geo.size.height / max(goal, all)
+            let gaps = CGFloat(max(0, totals.count - 1)), scale = (geo.size.height - gaps) / max(goal, all)
             ZStack(alignment: .bottom) {
-                Theme.track
-                VStack(spacing: 0) {
-                    if all > 0 && all < goal * 0.92 { Theme.ink.frame(height: 1.5) }
+                day > today ? Theme.track.opacity(0.55) : Theme.track
+                VStack(spacing: 1) {
                     ForEach(order.reversed(), id: \.self) { id in
                         if let seconds = totals[id] { study.subject(id).fill.frame(height: seconds * scale) }
                     }
@@ -263,6 +263,7 @@ private struct DayView: View {
     @State private var newName = ""
     @State private var newSubject: UUID?
     @State private var deleting: StudySession?
+    @State private var detail: String?
     @FocusState private var adding: Bool
 
     private var study: StudyStore { model.study }
@@ -270,21 +271,24 @@ private struct DayView: View {
     var body: some View {
         let sessions = study.sessions(on: day)
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(TimeText.short(study.seconds(on: day))).font(.system(size: 44, weight: .light).monospacedDigit())
-                Text("of \(TimeText.short(TimeInterval(model.settings.dailyGoal * 60))) goal").foregroundStyle(Theme.quiet)
+            Total(seconds: study.seconds(on: day), note: detail ?? summary(sessions))
+            ZStack(alignment: .top) {
+                let hours = Hours([day], study: study)
+                HourGrid(hours: hours, day: day, calendar: study.calendar)
+                Timeline(model: model, day: day, hours: hours, thickness: 24, detail: $detail)
+                    .padding(.top, HourGrid.labelHeight)
             }
-            .padding(.top, 10)
-            Timeline(model: model, day: day, height: 40, showsHours: true).padding(.top, 14)
+            .frame(height: HourGrid.labelHeight + 48)
+            .padding(.top, 30)
             HStack(spacing: 8) {
                 SubjectMenu(study: study, selected: newSubject) { newSubject = $0 }
                 TextField("New session", text: $newName, prompt: Text("Add a session").foregroundStyle(Theme.quiet))
                     .textFieldStyle(.plain).focused($adding).onSubmit(add)
                 if !newName.isEmpty { Button("Add", action: add).buttonStyle(QuietButtonStyle(on: true)) }
             }
-            .padding(.horizontal, 10).frame(height: 36)
-            .background(Theme.track, in: RoundedRectangle(cornerRadius: 10))
-            .padding(.top, 26)
+            .padding(.leading, 3).frame(height: 40)
+            .overlay(alignment: .bottom) { (adding ? Theme.ink : Theme.line).frame(height: 1) }
+            .padding(.top, 24)
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     if sessions.isEmpty {
@@ -307,6 +311,15 @@ private struct DayView: View {
         } message: { session in
             Text("This also deletes its \(TimeText.short(session.seconds)) of recorded time.")
         }
+    }
+
+    private func summary(_ sessions: [StudySession]) -> String {
+        let spans = sessions.flatMap { study.spans(of: $0, on: day) }
+        let goal = TimeText.short(TimeInterval(model.settings.dailyGoal * 60))
+        guard let first = spans.map(\.start).min(), let last = spans.map(\.end).max() else { return "Goal \(goal)" }
+        let from = first.formatted(date: .omitted, time: .shortened)
+        let now = model.isRunning && model.activeSession != nil && day == model.today
+        return "Goal \(goal), " + (now ? "studying since \(from)" : "studied from \(from) to \(last.formatted(date: .omitted, time: .shortened))")
     }
 
     private func add() {
@@ -386,13 +399,64 @@ private struct DayView: View {
 
 // MARK: Timeline
 
-/// When you studied, across one day from midnight to midnight.
+/// The hours a timeline covers: 6 AM to midnight, or the whole day if any of it was studied before 6.
+private struct Hours: Equatable {
+    let first: Int
+
+    @MainActor init(_ days: [Day], study: StudyStore) {
+        let early = days.contains { day in
+            let six = Hours.date(6, on: day, study.calendar)
+            return study.sessions(on: day).contains { s in study.spans(of: s, on: day).contains { $0.start < six } }
+        }
+        first = early ? 0 : 6
+    }
+
+    var marks: [Int] { Array(stride(from: first, through: 24, by: first == 0 ? 6 : 3)) }
+
+    static func date(_ hour: Int, on day: Day, _ calendar: Calendar) -> Date {
+        hour == 24 ? day.interval(calendar).end : calendar.date(bySettingHour: hour, minute: 0, second: 0, of: day.start(calendar))!
+    }
+
+    func window(_ day: Day, _ calendar: Calendar) -> DateInterval {
+        DateInterval(start: Hours.date(first, on: day, calendar), end: day.interval(calendar).end)
+    }
+
+    /// Where an hour falls, from 0 to 1.
+    func position(_ hour: Int) -> CGFloat { CGFloat(hour - first) / CGFloat(24 - first) }
+}
+
+/// Fine vertical lines shared by every row, with the hours above them.
+private struct HourGrid: View {
+    let hours: Hours
+    let day: Day
+    let calendar: Calendar
+    static let labelHeight: CGFloat = 22
+
+    var body: some View {
+        GeometryReader { geo in
+            ForEach(hours.marks, id: \.self) { hour in
+                let x = geo.size.width * hours.position(hour)
+                Theme.line.frame(width: 1, height: geo.size.height - Self.labelHeight).offset(x: x - 0.5, y: Self.labelHeight)
+                if hour < 24 {
+                    Text(Hours.date(hour, on: day, calendar).formatted(.dateTime.hour()))
+                        .font(.system(size: 11)).foregroundStyle(Theme.quiet).fixedSize()
+                        .frame(width: 60, alignment: hour == hours.first ? .leading : .center)
+                        .offset(x: hour == hours.first ? 0 : x - 30)
+                }
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// When you studied on one day. Reports what is under the pointer.
 private struct Timeline: View {
     let model: AppModel
     let day: Day
-    let height: CGFloat
-    let showsHours: Bool
-    @State private var pointer: CGFloat?
+    let hours: Hours
+    let thickness: CGFloat
+    @Binding var detail: String?
+    @State private var lit: Int?
 
     private struct Block: Identifiable {
         let id: Int
@@ -406,46 +470,41 @@ private struct Timeline: View {
     }
 
     var body: some View {
-        let window = day.interval(model.study.calendar), blocks = blocks
-        VStack(alignment: .leading, spacing: 5) {
-            if showsHours { Text(caption(blocks, window)).foregroundStyle(Theme.quiet).lineLimit(1) }
-            GeometryReader { geo in
-                let perSecond = geo.size.width / window.duration
-                ZStack(alignment: .topLeading) {
-                    RoundedRectangle(cornerRadius: 6).fill(Theme.track)
-                    ForEach([6, 12, 18], id: \.self) { hour in
-                        Theme.paper.frame(width: 1.5).offset(x: geo.size.width * CGFloat(hour) / 24)
-                    }
-                    ForEach(blocks) { block in
-                        let subject = model.study.subject(block.session.subjectID)
-                        RoundedRectangle(cornerRadius: 3).fill(subject.fill)
-                            .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(subject.edge, lineWidth: hovered(blocks, window, geo.size.width)?.id == block.id ? 2 : 1))
-                            .frame(width: max(3, block.span.seconds * perSecond), height: height - 8)
-                            .offset(x: block.span.start.timeIntervalSince(window.start) * perSecond, y: 4)
-                    }
-                    if day == model.today {
-                        Theme.ink.frame(width: 2).offset(x: model.now.timeIntervalSince(window.start) * perSecond - 1)
-                    }
+        let window = hours.window(day, model.study.calendar), blocks = blocks
+        GeometryReader { geo in
+            let perSecond = geo.size.width / window.duration, middle = geo.size.height / 2
+            ZStack(alignment: .topLeading) {
+                ForEach(blocks) { block in
+                    let subject = model.study.subject(block.session.subjectID)
+                    let width = max(4, block.span.seconds * perSecond - 1)
+                    RoundedRectangle(cornerRadius: min(5, width / 2)).fill(subject.fill)
+                        .overlay(RoundedRectangle(cornerRadius: min(5, width / 2)).strokeBorder(subject.edge, lineWidth: lit == block.id ? 1.5 : 0))
+                        .frame(width: width, height: thickness)
+                        .offset(x: block.span.start.timeIntervalSince(window.start) * perSecond, y: middle - thickness / 2)
                 }
-                .contentShape(Rectangle())
-                .onContinuousHover { phase in
-                    if case .active(let p) = phase { pointer = p.x / geo.size.width } else { pointer = nil }
+                if day == model.today, window.contains(model.now) {
+                    let x = model.now.timeIntervalSince(window.start) * perSecond
+                    Capsule().fill(Theme.ink).frame(width: 1.5, height: thickness + 10).offset(x: x - 0.75, y: middle - thickness / 2 - 5)
+                    Circle().fill(Theme.ink).frame(width: 5, height: 5).offset(x: x - 2.5, y: middle - thickness / 2 - 8)
                 }
             }
-            .frame(height: height)
-            .help(showsHours ? "" : hoverText(blocks, window) ?? "")
-            if showsHours { HourLabels(day: day) }
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+            .contentShape(Rectangle())
+            .onContinuousHover { phase in
+                var found: Block?
+                if case .active(let p) = phase {
+                    let time = window.start + p.x / perSecond
+                    let near = blocks.min { distance($0, time) < distance($1, time) }
+                    if let near, distance(near, time) * perSecond <= 6 { found = near }
+                }
+                guard found?.id != lit else { return }
+                lit = found?.id
+                detail = found.map(describe)
+            }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Study times")
+        .accessibilityLabel("Study times, \(day.start().formatted(.dateTime.weekday(.wide).month(.wide).day()))")
         .accessibilityValue(blocks.isEmpty ? "None" : blocks.map(describe).joined(separator: ". "))
-    }
-
-    private func hovered(_ blocks: [Block], _ window: DateInterval, _ width: CGFloat = 600) -> Block? {
-        guard let pointer else { return nil }
-        let time = window.start + pointer * window.duration, slack = window.duration / width * 6
-        let near = blocks.min { distance($0, time) < distance($1, time) }
-        return near.flatMap { distance($0, time) <= slack ? $0 : nil }
     }
 
     private func distance(_ b: Block, _ t: Date) -> TimeInterval {
@@ -456,30 +515,19 @@ private struct Timeline: View {
         let time = (b.span.start..<max(b.span.end, b.span.start + 1)).formatted(date: .omitted, time: .shortened)
         return "\(b.session.title), \(time), \(TimeText.short(b.span.seconds))"
     }
-
-    private func hoverText(_ blocks: [Block], _ window: DateInterval) -> String? { hovered(blocks, window).map(describe) }
-
-    private func caption(_ blocks: [Block], _ window: DateInterval) -> String {
-        if let text = hoverText(blocks, window) { return text }
-        guard let first = blocks.map(\.span.start).min(), let last = blocks.map(\.span.end).max() else { return "No study time yet" }
-        if model.isRunning, model.activeSession != nil, day == model.today {
-            return "Started at \(first.formatted(date: .omitted, time: .shortened)), studying now"
-        }
-        return "Started at \(first.formatted(date: .omitted, time: .shortened)), finished at \(last.formatted(date: .omitted, time: .shortened))"
-    }
 }
 
-private struct HourLabels: View {
-    let day: Day
+/// The one large figure on the page, with a line that explains it.
+private struct Total: View {
+    let seconds: TimeInterval
+    let note: String
+
     var body: some View {
-        HStack(spacing: 0) {
-            ForEach([0, 6, 12, 18], id: \.self) { hour in
-                Text(Calendar.current.date(bySettingHour: hour, minute: 0, second: 0, of: day.start())!.formatted(.dateTime.hour()))
-                    .font(.system(size: 11)).foregroundStyle(Theme.quiet)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
+        VStack(alignment: .leading, spacing: 2) {
+            Text(TimeText.short(seconds)).font(.system(size: 44, weight: .light).monospacedDigit())
+            Text(note).foregroundStyle(Theme.quiet).lineLimit(1)
         }
-        .accessibilityHidden(true)
+        .padding(.top, 14)
     }
 }
 
@@ -489,38 +537,54 @@ private struct WeekView: View {
     let model: AppModel
     let days: [Day]
     let pick: (Day) -> Void
+    @State private var detail: String?
+    @State private var hovered: Day?
+
+    private let labelWidth: CGFloat = 64, totalWidth: CGFloat = 68, rowHeight: CGFloat = 48
 
     var body: some View {
-        let study = model.study
+        let study = model.study, hours = Hours(days, study: study)
         let all = days.reduce(0) { $0 + study.seconds(on: $1) }
         let studied = days.count { study.seconds(on: $0) > 0 }
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(TimeText.short(all)).font(.system(size: 44, weight: .light).monospacedDigit())
-                    if studied > 0 {
-                        Text("over \(studied) \(studied == 1 ? "day" : "days"), \(TimeText.short(all / Double(studied))) a day").foregroundStyle(Theme.quiet)
+                Total(seconds: all, note: detail ?? (studied == 0 ? "No study time this week"
+                    : "\(TimeText.short(all / Double(studied))) a day over \(studied) \(studied == 1 ? "day" : "days")"))
+                ZStack(alignment: .top) {
+                    HourGrid(hours: hours, day: days[0], calendar: study.calendar)
+                        .padding(.leading, labelWidth).padding(.trailing, totalWidth)
+                    VStack(spacing: 0) {
+                        ForEach(days, id: \.self) { day in row(day, hours) }
                     }
+                    .padding(.top, HourGrid.labelHeight + 4)
                 }
-                .padding(.top, 10).padding(.bottom, 18)
-                VStack(spacing: 8) {
-                    ForEach(days, id: \.self) { day in
-                        HStack(spacing: 12) {
-                            Button { pick(day) } label: {
-                                Text(day.start().formatted(.dateTime.weekday(.abbreviated).day()))
-                                    .fontWeight(day == model.today ? .semibold : .regular)
-                                    .frame(width: 56, alignment: .leading).contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain).help("Open this day")
-                            Timeline(model: model, day: day, height: 36, showsHours: false)
-                            Text(day > model.today ? "" : TimeText.short(study.seconds(on: day))).monospacedDigit().foregroundStyle(Theme.quiet)
-                                .frame(width: 58, alignment: .trailing)
-                        }
-                    }
-                    HourLabels(day: days[0]).padding(.leading, 68).padding(.trailing, 70)
-                }
+                .padding(.top, 30)
             }
             .padding(.bottom, 24)
         }
+        .scrollBounceBehavior(.basedOnSize)
+    }
+
+    private func row(_ day: Day, _ hours: Hours) -> some View {
+        let seconds = model.study.seconds(on: day), isToday = day == model.today
+        return HStack(spacing: 0) {
+            Button { pick(day) } label: {
+                HStack(spacing: 6) {
+                    Text(day.start().formatted(.dateTime.weekday(.abbreviated))).foregroundStyle(isToday || hovered == day ? Theme.ink : Theme.quiet)
+                        .frame(width: 30, alignment: .leading)
+                    Text("\(day.day)").monospacedDigit().foregroundStyle(day > model.today && hovered != day ? Theme.quiet : Theme.ink)
+                }
+                .fontWeight(isToday ? .semibold : .regular)
+                .frame(width: labelWidth, height: rowHeight, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).help("Open this day")
+            Timeline(model: model, day: day, hours: hours, thickness: 20, detail: $detail)
+            Text(seconds > 0 ? TimeText.short(seconds) : "").monospacedDigit()
+                .fontWeight(isToday ? .semibold : .regular)
+                .frame(width: totalWidth, alignment: .trailing)
+        }
+        .frame(height: rowHeight)
+        .onHover { hovered = $0 ? day : nil }
     }
 }

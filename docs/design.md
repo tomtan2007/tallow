@@ -28,14 +28,16 @@ black edge marks the level, because pastel on white is too faint on its own.
 ## Dashboard
 A window for planning and looking back, in the same black on white. Its mark is
 the pill from the menu bar: one for each day of the month, filling toward a daily
-goal. The timeline answers "when did I study", so it always runs midnight to
-midnight and days can be compared.
+goal. The timeline answers "when did I study". It is pastel blocks on white with
+hairlines every three hours and no boxes, and all seven days of a week share one
+scale. It runs from 6 AM to midnight, or the whole day if you studied before 6.
+Pointing at a block describes it under the total.
 
 - Everything timed is recorded except breaks. An unnamed session under a minute is dropped.
 - Using a name already on today's list continues that session.
 - Time past midnight counts toward the day it happened on.
-- Subjects have a pastel fill, a deeper outline and a visible name, because the
-  pastels alone are too close to tell apart reliably.
+- Timeline blocks are plain pastel. Subject names sit beside their color in the
+  sidebar and the session list, and each block names its session on hover.
 - A history file that can't be read is set aside, never overwritten.
 
 ## Structure
