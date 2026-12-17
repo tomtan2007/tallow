@@ -13,8 +13,9 @@ enum Theme {
     static let green = Color(nsColor: NSColor(hex: 0xBFE6CF))
 
     @MainActor static func accent(for model: AppModel) -> Color {
-        guard model.isPomodoro else { return blue }
-        return model.sequence.round == .focus ? pink : green
+        if model.isBreak { return green }
+        if let subject = model.study.subject(model.focus.subjectID) { return subject.color.fill }
+        return model.isPomodoro ? pink : blue
     }
 }
 

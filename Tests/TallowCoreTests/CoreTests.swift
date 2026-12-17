@@ -22,6 +22,7 @@ func rejectsBadTimes(text: String) {
     #expect(TimeText.format(0.4) == "0:01")
     #expect(TimeText.format(0) == "0:00")
     #expect(TimeText.format(3661) == "1:01:01")
+    #expect([0, 30, 60, 3600, 9659].map(TimeText.short) == ["0m", "<1m", "1m", "1h", "2h 40m"])
 }
 
 let t0 = Date(timeIntervalSince1970: 1_000_000)

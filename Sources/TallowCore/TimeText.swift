@@ -28,6 +28,14 @@ public enum TimeText {
         return h > 0 ? String(format: "%d:%02d:%02d", h, m, r) : String(format: "%d:%02d", m, r)
     }
 
+    /// "2h 40m", "25m" or "0m", for time already spent.
+    public static func short(_ seconds: TimeInterval) -> String {
+        let minutes = Int((max(0, seconds) + 0.001) / 60)
+        if minutes == 0 && seconds >= 1 { return "<1m" }
+        let h = minutes / 60, m = minutes % 60
+        return h == 0 ? "\(m)m" : m == 0 ? "\(h)h" : "\(h)h \(m)m"
+    }
+
     private static func number(_ s: String) -> Double? {
         guard s.allSatisfy({ ("0"..."9").contains($0) || $0 == "." }) else { return nil }
         return Double(s)

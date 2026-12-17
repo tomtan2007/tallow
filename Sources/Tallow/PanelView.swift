@@ -5,6 +5,7 @@ struct PanelView: View {
     static let width: CGFloat = 300
     @Bindable var model: AppModel
     let sounds: SoundPlayer
+    var openDashboard: () -> Void = {}
     @State private var showsSettings = false
 
     var body: some View {
@@ -64,12 +65,12 @@ struct PanelView: View {
         HStack(spacing: 0) {
             if model.engine.isActive {
                 Button("Add 5 min") { model.add(minutes: 5) }
-                Spacer()
+                status(runningNote)
                 Button("Cancel") { model.cancel() }
             } else if model.isPomodoro {
                 Button("Skip") { model.skipRound() }
-                Spacer()
-                Button("Restart rounds") { model.restartRounds() }
+                status("\(model.sequence.round.title), round \(model.sequence.number) of \(model.settings.plan.roundsPerSet)")
+                Button("Restart") { model.restartRounds() }.help("Go back to the first round")
             } else {
                 ForEach(model.settings.presets, id: \.self) { minutes in
                     if minutes != model.settings.presets.first { Spacer(minLength: 0) }
@@ -83,6 +84,16 @@ struct PanelView: View {
         .buttonStyle(QuietButtonStyle())
     }
 
+    private func status(_ text: String) -> some View {
+        Text(text).foregroundStyle(Theme.quiet).minimumScaleFactor(0.85).frame(maxWidth: .infinity)
+    }
+
+    private var runningNote: String {
+        guard let end = model.endsAt else { return "Paused" }
+        let time = end.formatted(date: .omitted, time: .shortened)
+        return model.isBreak ? "Break until \(time)" : "Until \(time)"
+    }
+
     private var footer: some View {
         HStack(spacing: 0) {
             Group {
@@ -92,6 +103,9 @@ struct PanelView: View {
             .disabled(model.engine.isActive)
             .help(model.engine.isActive ? "Cancel the timer to switch" : "")
             Spacer()
+            Button(action: openDashboard) { Image(systemName: "calendar") }
+                .buttonStyle(QuietButtonStyle())
+                .help("Open dashboard").accessibilityLabel("Dashboard")
             Button { model.settings.showsFloating.toggle() } label: {
                 Image(systemName: model.settings.showsFloating ? "pip.fill" : "pip")
             }
@@ -146,20 +160,16 @@ private struct ClockFace: View {
             }
             .font(.system(size: 44, weight: .light).monospacedDigit())
             .frame(height: 50)
-            Text(note).foregroundStyle(Theme.quiet).lineLimit(1).minimumScaleFactor(0.85)
+            Group {
+                if let note { Text(note).foregroundStyle(Theme.quiet).lineLimit(1).minimumScaleFactor(0.85) } else { FocusRow(model: model) }
+            }
+            .frame(height: 24)
         }
     }
 
-    private var note: String {
+    private var note: String? {
         if rejected { return "Try 25, 1:30:00 or 1h 20m" }
-        let round = model.isPomodoro ? model.sequence.round.title : nil
-        if let end = model.endsAt {
-            let time = end.formatted(date: .omitted, time: .shortened)
-            return round.map { "\($0) until \(time)" } ?? "Until \(time)"
-        }
-        if model.isPaused { return round.map { "\($0), paused" } ?? "Paused" }
-        if let round { return "\(round), round \(model.sequence.number) of \(model.settings.plan.roundsPerSet)" }
-        return model.isFinished ? "Time’s up" : " "
+        return model.isFinished && !model.isPomodoro ? "Time’s up" : nil
     }
 
     private func show() {
@@ -176,5 +186,32 @@ private struct ClockFace: View {
         model.setDraft(seconds: seconds)
         show()
         return true
+    }
+}
+
+/// What you are studying: a subject and a name, fixed once the timer starts.
+private struct FocusRow: View {
+    let model: AppModel
+
+    var body: some View {
+        let planned = model.study.sessions(on: model.today).filter { !$0.done && !$0.name.isEmpty }
+        HStack(spacing: 4) {
+            if model.engine.isActive {
+                Swatch.image(model.study.subject(model.focus.subjectID)?.color).frame(width: 18)
+                Text(model.activeSession?.title ?? (model.focus.name.isEmpty ? "Untitled" : model.focus.name))
+                    .foregroundStyle(Theme.quiet).lineLimit(1).help("Rename it in the dashboard")
+            } else {
+                SubjectMenu(study: model.study, selected: model.focus.subjectID, choose: { model.setFocusSubject($0) }) {
+                    if !planned.isEmpty {
+                        Section("Today") { ForEach(planned) { s in Button(s.title) { model.choose(s.id) } } }
+                    }
+                }
+                TextField("Session name", text: Binding(get: { model.focus.name }, set: { model.setFocusName($0) }),
+                          prompt: Text("Name this session").foregroundStyle(Theme.quiet))
+                    .textFieldStyle(.plain)
+                    .onSubmit { model.start() }
+            }
+        }
+        .padding(.leading, -3)
     }
 }

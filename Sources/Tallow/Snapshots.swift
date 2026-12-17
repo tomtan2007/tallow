@@ -11,6 +11,13 @@ import TallowCore
             let dark = false, suffix = "light"
             shoot("idle-\(suffix)", dark, folder) { _, _ in }
             shoot("running-\(suffix)", dark, folder) { m, pass in m.start(minutes: 45); pass(754) }
+            shoot("named-\(suffix)", dark, folder) { m, pass in sample(m); pass(300) }
+            for week in [false, true] {
+                shoot(week ? "dashboard-week" : "dashboard-day", dark, folder, view: { AnyView(DashboardView(model: $0, showsWeek: week).frame(width: 980, height: 680)) }) { m, pass in
+                    sample(m); pass(760)
+                }
+            }
+            shoot("dashboard-empty", dark, folder, view: { AnyView(DashboardView(model: $0).frame(width: 980, height: 680)) }) { _, _ in }
             shoot("pomodoro-\(suffix)", dark, folder) { m, _ in m.setMode(.pomodoro) }
             shoot("break-\(suffix)", dark, folder) { m, pass in m.setMode(.pomodoro); m.skipRound(); m.start(); pass(120) }
             shoot("finished-\(suffix)", dark, folder) { m, pass in m.start(minutes: 10); pass(601) }
@@ -21,7 +28,33 @@ import TallowCore
         }
     }
 
-    private final class Clock { var now = Date() }
+    /// Made-up study history, at 3:20 in the afternoon.
+    private static func sample(_ m: AppModel) {
+        let study = m.study
+        let bio = study.addSubject("Biology")!.id, stats = study.addSubject("Statistics")!.id, essay = study.addSubject("Writing")!.id
+        func add(_ name: String, _ subject: UUID, _ daysAgo: Int, done: Bool = true, _ times: [(Double, Double)]) -> UUID {
+            let day = m.today.adding(-daysAgo), id = study.addSession(name, subjectID: subject, on: day)
+            study.edit(id) { s in
+                s.done = done
+                s.spans = times.map { Span(start: day.start() + $0.0 * 3600, end: day.start() + $0.1 * 3600) }
+            }
+            return id
+        }
+        for ago in 1..<27 where ago % 6 != 4 {
+            let shift = Double(ago % 4) * 0.7
+            _ = add("Lecture notes", bio, ago, [(9 + shift, 10 + shift * 1.2)])
+            if ago % 2 == 1 { _ = add("Problem set", stats, ago, [(13.5 + shift, 14.8 + shift)]) }
+            if ago % 3 == 0 { _ = add("Draft essay", essay, ago, [(19, 20.2 + shift / 2)]) }
+        }
+        _ = add("Review flashcards", bio, 0, [(8.75, 9.25), (9.4, 9.8)])
+        let reading = add("Read chapter 4", bio, 0, done: false, [(10.1, 10.9)])
+        _ = add("Problem set 6", stats, 0, [(12.8, 13.9)])
+        _ = add("Practice exam", stats, 0, done: false, [])
+        _ = add("Outline the introduction", essay, 0, done: false, [])
+        m.start(session: reading)
+    }
+
+    private final class Clock { var now = Calendar.current.date(bySettingHour: 15, minute: 20, second: 0, of: Date())! }
 
     private static func shoot(_ name: String, _ dark: Bool, _ folder: URL,
                               view: (AppModel) -> AnyView = { AnyView(PanelView(model: $0, sounds: SoundPlayer())) },

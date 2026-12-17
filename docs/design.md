@@ -25,9 +25,22 @@ no dividers or hints. One pastel shows at a time and says what is running: blue
 #BFD9F7 for a timer, pink #F9CBD3 for focus, green #BFE6CF for breaks. A fine
 black edge marks the level, because pastel on white is too faint on its own.
 
+## Dashboard
+A window for planning and looking back, in the same black on white. Its mark is
+the pill from the menu bar: one for each day of the month, filling toward a daily
+goal. The timeline answers "when did I study", so it always runs midnight to
+midnight and days can be compared.
+
+- Everything timed is recorded except breaks. An unnamed session under a minute is dropped.
+- Using a name already on today's list continues that session.
+- Time past midnight counts toward the day it happened on.
+- Subjects have a pastel fill, a deeper outline and a visible name, because the
+  pastels alone are too close to tell apart reliably.
+- A history file that can't be read is set aside, never overwritten.
+
 ## Structure
 - `TallowCore`: time parsing, timer engine, Pomodoro rounds, saved settings, app
-  model. No UI, and the clock is injected for tests.
+  model and study history. No UI, and the clock is injected for tests.
 - `Tallow`: status item, popover, floating panel, views, sound.
 - `Tools`: draws the icon, synthesizes the sounds, assembles the `.app`.
 

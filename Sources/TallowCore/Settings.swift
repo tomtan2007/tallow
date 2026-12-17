@@ -29,8 +29,20 @@ public struct Settings: Codable, Equatable, Sendable {
     public var showsFloating = false
     public var mode = Mode.timer
     public var lastSeconds = 25 * 60
+    /// Minutes of study that fill a day on the calendar.
+    public var dailyGoal = 180
 
     public init() {}
+
+    /// Settings saved by an older version lack newer keys, which then keep their defaults.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        func read<T: Decodable>(_ key: CodingKeys, _ value: inout T) { value = (try? c.decode(T.self, forKey: key)) ?? value }
+        read(.presets, &presets); read(.plan, &plan); read(.startsNextRound, &startsNextRound)
+        read(.sound, &sound); read(.volume, &volume); read(.showsTimeInMenuBar, &showsTimeInMenuBar)
+        read(.showsFloating, &showsFloating); read(.mode, &mode); read(.lastSeconds, &lastSeconds)
+        read(.dailyGoal, &dailyGoal)
+    }
 
     /// Reads minutes separated by commas or spaces. Keeps the old presets if nothing in the text is usable.
     public mutating func setPresets(from text: String) {

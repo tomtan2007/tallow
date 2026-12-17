@@ -37,6 +37,9 @@ struct SettingsView: View {
                     Stepper("Long break after \(model.settings.plan.roundsPerSet) rounds", value: $model.settings.plan.roundsPerSet, in: 2...8)
                     Toggle("Start the next round automatically", isOn: $model.settings.startsNextRound)
                 }
+                Section("Dashboard") {
+                    Stepper("Daily goal: \(TimeText.short(TimeInterval(model.settings.dailyGoal * 60)))", value: $model.settings.dailyGoal, in: 30...960, step: 30)
+                }
                 Section("Sound") {
                     Picker("When time’s up", selection: $model.settings.sound) {
                         ForEach(AlarmSound.allCases, id: \.self) { Text($0.title).tag($0) }
