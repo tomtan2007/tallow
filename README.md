@@ -10,6 +10,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/tomtan2007/tallow/releases/latest"><img src="https://img.shields.io/github/v/release/tomtan2007/tallow?style=flat-square&label=download&color=000000" alt="Download the latest release"></a>
   <img src="https://img.shields.io/badge/macOS-14%2B-000000?style=flat-square" alt="Requires macOS 14 or later">
   <img src="https://img.shields.io/badge/Swift-6-000000?style=flat-square" alt="Written in Swift 6">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-000000?style=flat-square" alt="MIT license"></a>
@@ -32,16 +33,13 @@ an account. Sign in only if you want to add friends.
 
 ## Install
 
-There is no ready-made download yet, so you build Tallow yourself. You need
-macOS 14 and Xcode 16, or later versions of either.
+1. [**Download Tallow**](https://github.com/tomtan2007/tallow/releases/latest/download/Tallow.zip). It needs macOS 14 or later, and runs on Apple silicon and Intel.
+2. Open the zip, then drag Tallow to your Applications folder.
+3. Open Tallow. The first time, macOS says it can't check the app. Click **Done**, go to **System Settings > Privacy & Security**, and click **Open Anyway** next to Tallow.
 
-```bash
-git clone https://github.com/tomtan2007/tallow.git
-cd tallow
-./build.sh
-cp -R build/Tallow.app /Applications/
-open /Applications/Tallow.app
-```
+> [!NOTE]
+> macOS shows that warning because Tallow isn't notarized, a check by Apple that needs a
+> paid developer account. If you'd rather not skip it, [build Tallow yourself](#development).
 
 Tallow has no Dock icon. Look for the small pill in your menu bar.
 
@@ -128,8 +126,8 @@ In `~/Library/Application Support/Tallow/study.json`. Copy that file to back it 
 <summary><strong>Why does macOS ask for my password after an update?</strong></summary>
 <br>
 
-Your friends sign-in is kept in your Mac's keychain. Each build you make counts as a
-new app to macOS, so it asks before letting the new one read it. Choose **Always Allow**.
+Your friends sign-in is kept in your Mac's keychain. macOS treats each
+version as a new app, so it asks before letting the new one read it. Choose **Always Allow**.
 </details>
 
 <details>
@@ -152,7 +150,16 @@ Something else? [Open an issue](https://github.com/tomtan2007/tallow/issues).
 
 ## Development
 
-Tallow is a Swift package with no third-party dependencies.
+Tallow is a Swift package with no third-party dependencies. To build and install it,
+you need Xcode 16 or later:
+
+```bash
+git clone https://github.com/tomtan2007/tallow.git
+cd tallow
+./build.sh
+cp -R build/Tallow.app /Applications/
+open /Applications/Tallow.app
+```
 
 | Folder | What's in it |
 |---|---|
