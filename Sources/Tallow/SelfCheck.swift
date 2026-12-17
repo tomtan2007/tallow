@@ -91,7 +91,7 @@ import TallowCore
         _ = await other.addFriend("me\(tag)")
         await account.load(); await wait(0.5)
         shoot(d, "live-friends-request", folder)
-        await click(d, 861, 264); await wait(1)
+        await click(d, 911, 264); await wait(1)
         check("Accept makes a friend", account.friends.map(\.name) == ["Ben Okafor"])
         if let picture = ProcessInfo.processInfo.environment["TALLOW_PICTURE"] {
             await click(d, 450, 280); await wait(0.4)

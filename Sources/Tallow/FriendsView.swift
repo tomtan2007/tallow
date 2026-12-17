@@ -115,22 +115,20 @@ private struct FriendsList: View {
     }
 
     var body: some View {
-        let studying = account.friends.count { $0.isStudying(at: model.now) }, count = account.friends.count
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .bottom) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("\(studying) studying").font(.system(size: 44, weight: .light).monospacedDigit())
-                    Text(count == 0 ? "Add a friend to see when they study" : "of \(count) \(count == 1 ? "friend" : "friends"), right now").foregroundStyle(Theme.quiet)
-                }
-                Spacer()
-                accountMenu
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(studyingNames.count) studying").font(.system(size: 44, weight: .light)).contentTransition(.numericText())
+                Text(summary).foregroundStyle(Theme.quiet).lineLimit(1)
             }
             .padding(.top, 14)
+            .animation(.easeOut(duration: 0.2), value: studyingNames)
             HStack(spacing: 8) {
                 Image(systemName: "plus").foregroundStyle(Theme.quiet).frame(width: 18)
                 TextField("Friend’s handle", text: $handle, prompt: Text("Add a friend by handle").foregroundStyle(Theme.quiet))
                     .textFieldStyle(.plain).focused($adding).onSubmit(add)
-                if !handle.isEmpty { Button("Ask", action: add).buttonStyle(QuietButtonStyle(on: true)).disabled(account.isBusy) }
+                if handle.isEmpty { accountMenu } else {
+                    Button("Send Request", action: add).buttonStyle(InkButtonStyle(small: true)).disabled(account.isBusy)
+                }
             }
             .frame(height: 40)
             .overlay(alignment: .bottom) { (adding ? Theme.ink : Theme.line).frame(height: 1) }
@@ -169,6 +167,25 @@ private struct FriendsList: View {
         } message: { Text("This removes your profile, friends and shared totals from the server for good. Study history on this Mac stays.") }
     }
 
+    /// You count too, so the number matches the rows that say "Studying".
+    private var studyingNames: [String] {
+        let now = model.now
+        return (model.isRunning && model.activeSession != nil ? ["You"] : []) + friends.filter { $0.isStudying(at: now) }.map { $0.name.split(separator: " ").first.map(String.init) ?? $0.name }
+    }
+
+    private var summary: String {
+        let names = studyingNames, count = account.friends.count
+        if count == 0 { return "Add a friend to see when they study" }
+        let of = "\(count) \(count == 1 ? "friend" : "friends")"
+        switch names.count {
+        case 0: return "None of your \(of), right now"
+        case 1: return "\(names[0]), right now"
+        case 2, 3: return names.dropLast().joined(separator: ", ") + " and \(names.last!), right now"
+        default: return "\(names.prefix(2).joined(separator: ", ")) and \(names.count - 2) more, right now"
+        }
+    }
+
+    /// Your handle sits where friends' handles are typed: it is what you tell them.
     private var accountMenu: some View {
         Menu {
             Button("Edit Profile…") { if let me = account.me { open(me.id) } }
@@ -179,9 +196,15 @@ private struct FriendsList: View {
             Button("Sign Out") { Task { await account.signOut() } }
             Divider()
             Button("Delete Account…", role: .destructive) { isDeleting = true }
-        } label: { Text(verbatim: "@\(account.me?.handle ?? "")") }
+        } label: {
+            HStack(spacing: 4) {
+                Text("You’re")
+                Text(verbatim: "@\(account.me?.handle ?? "")").foregroundStyle(Theme.ink)
+                Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
+            }
+        }
             .menuStyle(.button).buttonStyle(QuietButtonStyle()).fixedSize()
-            .help("Your handle and account").padding(.trailing, -7)
+            .help("Your handle, for friends to add you, and your account").padding(.trailing, -7)
     }
 
     @ViewBuilder private var requests: some View {
@@ -191,15 +214,15 @@ private struct FriendsList: View {
                 person(p.id, p.name, p.handle, note: p.status == .incoming ? "wants to be friends" : "hasn’t answered yet")
                 Spacer()
                 if p.status == .incoming {
-                    Button("Accept") { Task { await account.accept(p) } }.buttonStyle(QuietButtonStyle(on: true)).fontWeight(.semibold)
-                    Button("Decline") { Task { await account.remove(p) } }.buttonStyle(QuietButtonStyle())
+                    Button("Decline") { Task { await account.remove(p) } }.buttonStyle(QuietButtonStyle()).padding(.trailing, 4)
+                    Button("Accept") { Task { await account.accept(p) } }.buttonStyle(InkButtonStyle(small: true)).padding(.trailing, 7)
                 } else {
                     Button("Cancel") { Task { await account.remove(p) } }.buttonStyle(QuietButtonStyle())
                 }
             }
             .padding(.trailing, -7).frame(height: 52).disabled(account.isBusy)
         }
-        if !waiting.isEmpty { Theme.line.frame(height: 1).padding(.vertical, 12) }
+        if !waiting.isEmpty { Theme.line.frame(height: 1).padding(.top, 12).padding(.bottom, 20) }
     }
 
     private let pillColumn: CGFloat = 28, timeColumn: CGFloat = 76
@@ -208,8 +231,11 @@ private struct FriendsList: View {
         HStack(spacing: 0) {
             Spacer()
             ForEach(week, id: \.self) { day in
-                Text(day.start().formatted(.dateTime.weekday(.narrow))).frame(width: pillColumn)
-                    .fontWeight(day == model.today ? .bold : .regular).foregroundStyle(day == model.today ? Theme.ink : Theme.quiet)
+                // Today is marked as it is in the calendar.
+                Text(day.start().formatted(.dateTime.weekday(.narrow)))
+                    .fontWeight(day == model.today ? .semibold : .regular).foregroundStyle(day == model.today ? Theme.paper : Theme.quiet)
+                    .frame(width: 18, height: 16).background { if day == model.today { Capsule().fill(Theme.ink) } }
+                    .frame(width: pillColumn)
             }
             Text("Today").frame(width: timeColumn, alignment: .trailing)
             Text("Week").frame(width: timeColumn, alignment: .trailing)
@@ -245,7 +271,10 @@ private struct FriendsList: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
                     Text(verbatim: label ?? name).lineLimit(1)
-                    ForEach(marks, id: \.self) { Image(systemName: $0).font(.system(size: 10)).foregroundStyle(Theme.quiet) }
+                    ForEach(marks, id: \.self) { mark in
+                        Image(systemName: mark).font(.system(size: 10)).foregroundStyle(Theme.quiet)
+                            .help(mark == "eye" ? "Sees your sessions" : "You’re told when they start or stop")
+                    }
                 }
                 HStack(spacing: 5) {
                     if live != nil { Circle().fill(Theme.ink).frame(width: 6, height: 6) }

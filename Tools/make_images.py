@@ -59,7 +59,6 @@ panel = Image.open(shots / "named-light.png")
 place(hero, "named-light", W - panel.width - 110, 1560 - panel.height - 110, radius=28)
 save(hero, "hero.png")
 
-window("welcome.png", "welcome", GREEN, 1380)
 window("week.png", "dashboard-week", LILAC, 1580)
 window("friends.png", "friends", YELLOW, 1580)
 

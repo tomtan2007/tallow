@@ -52,14 +52,9 @@ opens it. After that, Tallow updates itself: when a new version is out, click **
 > warns you about that for apps downloaded in a browser, but not for ones installed from
 > Terminal. If you'd rather not rely on either, [build Tallow yourself](#development).
 
-### Your first minute
-
-<p align="center">
-  <img src="docs/images/welcome.png" alt="The welcome window: what Tallow does, a button to continue with Google, and a timer to try beside a list of friends studying">
-</p>
-
-Try the timer, sign in with Google, and pick a name and handle. Opening Tallow shows your
-dashboard. Close it and Tallow stays in your menu bar, as a small pill.
+The first time you open Tallow, sign in with Google and pick a name and handle. After
+that, opening Tallow shows your dashboard. Close it and Tallow stays in your menu bar, as a
+small pill.
 
 ## Features
 
@@ -79,20 +74,21 @@ dashboard. Close it and Tallow stays in your menu bar, as a small pill.
 ### See where your time went
 
 <p align="center">
-  <img src="docs/images/week.png" alt="The week view: seven days of study on a shared timeline, with a total of 11 hours 42 minutes">
+  <img src="docs/images/week.png" alt="The week view: a lane for each day, with blocks where you studied and a total of 11 hours 42 minutes">
 </p>
 
-- **Plan your day.** Name your sessions, sort them by subject and tick them off.
-- **See when you studied.** The timeline shows each stretch. Pauses and Pomodoro breaks aren't counted.
+- **Plan your day.** Name your sessions, sort them by subject and tick them off. Press play on one to time it.
+- **See when you studied.** Each day gets a lane with a block for every stretch. Pauses and Pomodoro breaks aren't counted.
 - **Follow your month.** Each day is a pill that fills as you approach your daily goal.
 
 ### Study with friends
 
 <p align="center">
-  <img src="docs/images/friends.png" alt="The friends page: who is studying now, and how long each friend has studied this week">
+  <img src="docs/images/friends.png" alt="The friends page: who is studying right now, a friend request to accept, and how long each friend has studied today and this week">
 </p>
 
-- **See who's studying.** Friends appear with their time for today and for the week.
+- **See who's studying.** Friends appear with their time for today and for the week, and what they're studying if they share it.
+- **Add friends by handle.** Yours is shown right where you type theirs, so it's easy to pass on.
 - **Know when they start.** Get a silent notification when a friend you choose starts or stops. Breaks don't count as stopping.
 - **Choose who sees more.** Friends see only your totals, unless you turn on full visibility for them.
 
@@ -113,11 +109,13 @@ dashboard. Close it and Tallow stays in your menu bar, as a small pill.
 | Pause or resume | Press <kbd>Space</kbd> |
 | Open the dashboard | Open Tallow again, or click the calendar button |
 | Move between days or weeks | Press <kbd>⌘</kbd> <kbd>[</kbd> or <kbd>⌘</kbd> <kbd>]</kbd> |
+| Add a session to a subject | Click the **+** beside the subject |
 | Rename a session | Click its name in the dashboard |
 | Move or delete a session | Right-click it in the dashboard |
 | Show the floating countdown | Click the button beside the gear |
 | Edit your profile | Click your row on the Friends page |
 | Change presets, sounds or your daily goal | Click the gear |
+| Check for updates | Choose **Tallow > Check for Updates** |
 | Quit | Click the gear, then **Quit Tallow** |
 
 ## Privacy
