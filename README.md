@@ -40,7 +40,7 @@ curl -fsSL https://raw.githubusercontent.com/tomtan2007/tallow/main/install.sh |
 ```
 
 The [install script](install.sh) puts the latest Tallow in your Applications folder and
-opens it. Run the same line again to update.
+opens it. After that, Tallow updates itself: when a new version is out, click **Update**.
 
 **Or download it yourself:**
 
@@ -74,6 +74,7 @@ dashboard. Close it and Tallow stays in your menu bar, as a small pill.
 - **Finish without being interrupted.** A sound plays and the timer appears, but your typing stays in the app you're using.
 - **Keep it in sight.** A small floating countdown can stay above your other windows.
 - **Quit without losing your place.** A running timer picks up where it should be when you reopen Tallow.
+- **Stay up to date.** Tallow checks for a new version once a day and installs it with one click. A running timer keeps going.
 
 ### See where your time went
 
@@ -123,6 +124,7 @@ dashboard. Close it and Tallow stays in your menu bar, as a small pill.
 
 - **Your history** stays in a file on your Mac.
 - **Tallow's server** gets your profile, your daily totals and whether you're studying, and shows them only to friends you've accepted. Session names, subjects and study times are sent only while you've given at least one friend full visibility.
+- **Updates** are checked once a day by asking GitHub for the latest release. That request carries no account or study data. You can turn it off in Settings.
 - **Deleting your account** removes your data from the server's database right away.
 
 [PRIVACY.md](PRIVACY.md) lists everything that is stored, and who can see it.
@@ -143,6 +145,16 @@ with `TallowServerURL` left empty in `Info.plist`. The timer and dashboard work 
 <br>
 
 In `~/Library/Application Support/Tallow/study.json`. Copy that file to back it up.
+</details>
+
+<details>
+<summary><strong>How do I update?</strong></summary>
+<br>
+
+When a new version is out, the dashboard says so, and the gear in the timer shows a dot. Click
+**Update**, and Tallow reopens a few seconds later. Versions before 1.2 can't do this; run the
+install line once more. To check yourself, choose **Tallow > Check for Updates**. Tallow checks
+the download against GitHub's record of it, and installs nothing that doesn't match.
 </details>
 
 <details>

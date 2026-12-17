@@ -7,6 +7,8 @@ enum Theme {
     static let ink = Color.black
     static let paper = Color.white
     static let quiet = Color(nsColor: NSColor(hex: 0x6B6B6B))
+    /// For outlines and resting symbols, not for text.
+    static let faint = Color(nsColor: NSColor(hex: 0x8C8C8C))
     static let track = Color(nsColor: NSColor(hex: 0xF1F1F1))
     static let line = Color(nsColor: NSColor(hex: 0xECECEC))
     static let blue = Color(nsColor: NSColor(hex: 0xBFD9F7))
@@ -44,10 +46,11 @@ struct RoundButtonStyle: ButtonStyle {
 /// Text or a symbol that gains a soft background under the pointer.
 struct QuietButtonStyle: ButtonStyle {
     var on = false
+    var rest = Theme.quiet
     @State private var hovering = false
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .foregroundStyle(on || hovering ? Theme.ink : Theme.quiet)
+            .foregroundStyle(on || hovering ? Theme.ink : rest)
             .padding(.horizontal, 7)
             .frame(minWidth: 28, minHeight: 26)
             .background(Theme.ink.opacity(configuration.isPressed ? 0.1 : hovering ? 0.05 : 0), in: RoundedRectangle(cornerRadius: 6))

@@ -40,13 +40,16 @@ It opens when you open Tallow, but not when Tallow starts by itself at login.
 A window for planning and looking back, in the same black on white. Its mark is
 the pill from the menu bar: one for each day of the month, filling toward a daily
 goal. The timeline answers "when did I study". It is pastel blocks on white with
-hairlines every three hours and no boxes, and all seven days of a week share one
+a pale lane for each day, notched every three hours, and all seven days of a week share one
 scale. It runs from 6 AM to midnight, or the whole day if you studied before 6.
 Pointing at a block describes it under the total.
 
 - Everything timed is recorded except breaks. An unnamed session under a minute is dropped.
 - Using a name already on today's list continues that session.
 - Time past midnight counts toward the day it happened on.
+- In the session list, pills, circles and names share one left edge, and times share one column. Circles
+  are gray until done, so the subject's pill carries the color. The session being timed is its own
+  progress bar, and play, pause and resume stay in one spot.
 - Timeline blocks are plain pastel. Subject names sit beside their color in the
   sidebar and the session list, and each block names its session on hover.
 - A history file that can't be read is set aside, never overwritten.
@@ -58,6 +61,18 @@ one, and the server enforces it. An eye marks the friends who can see yours, a b
 the ones you are notified about. Notifications are silent, as you may be studying too. It is not a ranking: whoever
 is studying comes first. Everyone's pills share one scale, set by the busiest day
 on show. "Studying now" ends by itself when the timer would.
+
+## Updates
+Tallow reads the latest release from GitHub's API at launch and once a day, and says so only
+when there is something new: in the dashboard's sidebar, at the top of Settings and as a dot on
+the gear. Clicking **Update** downloads the zip and refuses it unless its SHA-256 matches the
+digest GitHub records for it, its bundle ID and version are right, and its signature is valid.
+The old copy is then swapped for the new one with two renames on the same disk, and put back if
+the second fails. A small shell process waits for Tallow to quit, then opens the new copy. A
+running timer survives, as it does any quit.
+
+GitHub is the only thing trusted, as it is by the install line. Releases aren't signed with a
+key of their own; that would guard against a stolen GitHub account, at the cost of a key to keep.
 
 ## Structure
 - `TallowCore`: time parsing, timer engine, Pomodoro rounds, saved settings, app

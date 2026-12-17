@@ -7,6 +7,7 @@ struct PanelView: View {
     let sounds: SoundPlayer
     var openDashboard: () -> Void = {}
     @State private var showsSettings = false
+    @Environment(Updater.self) private var updater: Updater?
 
     var body: some View {
         Group {
@@ -113,11 +114,17 @@ struct PanelView: View {
             .help(model.settings.showsFloating ? "Hide floating display" : "Show floating display")
             .accessibilityLabel("Floating display")
             .accessibilityAddTraits(model.settings.showsFloating ? .isSelected : [])
-            Button { showsSettings = true } label: { Image(systemName: "gearshape") }
+            Button { showsSettings = true } label: {
+                Image(systemName: "gearshape").overlay(alignment: .topTrailing) {
+                    if hasUpdate { Circle().fill(Theme.ink).stroke(Theme.paper, lineWidth: 1.5).frame(width: 6, height: 6).offset(x: 2, y: -1) }
+                }
+            }
                 .buttonStyle(QuietButtonStyle())
-                .help("Settings").accessibilityLabel("Settings")
+                .help(hasUpdate ? "Settings, with an update to install" : "Settings").accessibilityLabel(hasUpdate ? "Settings, update available" : "Settings")
         }
     }
+
+    private var hasUpdate: Bool { updater?.offer != nil }
 
     private func modeButton(_ mode: Mode, _ name: String) -> some View {
         let on = model.settings.mode == mode

@@ -34,6 +34,7 @@ struct WelcomeView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .transition(Self.swap)
+                UpdateNote().padding(.bottom, 18)
                 progress
             }
             .padding(.leading, 48).padding(.trailing, 40).padding(.top, 64).padding(.bottom, 36)

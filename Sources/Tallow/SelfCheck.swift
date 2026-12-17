@@ -18,7 +18,9 @@ import TallowCore
     /// With TALLOW_SERVER set to a running Server/local.mjs, friends are checked too.
     static func delegate() -> AppDelegate {
         let server = Server(url: ProcessInfo.processInfo.environment["TALLOW_SERVER"], key: "local")
-        return AppDelegate(defaults: defaults(), studyFile: studyFile, server: server, vault: memory())
+        let app = AppDelegate(defaults: defaults(), studyFile: studyFile, server: server, vault: memory())
+        app.looksForUpdates = false
+        return app
     }
 
     /// Never the real sign-in.
@@ -265,19 +267,35 @@ import TallowCore
             study.sessions.forEach { study.deleteSession($0.id) }
             await fill(d, 550, 299, "Essay plan"); key(d, "\r", 36); await wait(0.4)
             check("typing a name and Return adds a session", study.sessions.map(\.name) == ["Essay plan"])
-            await click(d, 934, 383)
+            await click(d, 938, 386)
             check("play starts timing it", m.isRunning && m.activeSession?.name == "Essay plan")
             await wait(2.2)
             check("its time grows (\(study.sessions.first?.seconds ?? 0)s)", (study.sessions.first?.seconds ?? 0) >= 2)
             shoot(d, "live-dashboard", folder)
-            await click(d, 934, 383)
+            await click(d, 938, 386)
             check("pause works from the dashboard", m.isPaused)
-            await click(d, 904, 383)
+            await click(d, 842, 386)
             check("stop keeps the time", !m.engine.isActive && (study.sessions.first?.seconds ?? 0) >= 2)
-            await click(d, 328, 383)
+            await click(d, 325, 386)
             check("the circle marks it done", study.sessions.first?.done == true)
             await fill(d, 150, 411, "Biology"); key(d, "\r", 36); await wait(0.4)
             check("a subject can be added", study.subjects.map(\.name) == ["Biology"])
+            let biology = study.subjects.first?.id
+            if let id = study.sessions.first?.id { study.edit(id) { $0.subjectID = biology; $0.done = false } }
+            await wait(0.4)
+            shoot(d, "live-dashboard-idle", folder)
+            await click(d, 412, 354); await wait(0.4)
+            shoot(d, "live-dashboard-adding", folder)
+            for name in ["Flashcards", "Past paper"] {
+                (d.firstResponder as? NSTextView)?.insertText(name, replacementRange: NSRange(location: NSNotFound, length: 0))
+                await wait(0.2); key(d, "\r", 36); await wait(0.4)
+            }
+            check("the plus adds several to its own subject (\(study.sessions.map(\.name)))",
+                  study.sessions.map(\.name) == ["Essay plan", "Flashcards", "Past paper"] && study.sessions.allSatisfy { $0.subjectID == biology })
+            (d.firstResponder as? NSTextView)?.insertText("Nothing", replacementRange: NSRange(location: NSNotFound, length: 0)); await wait(0.2)
+            key(d, "\u{1B}", 53); await wait(0.4)
+            check("Escape closes it without adding", study.sessions.count == 3)
+            shoot(d, "live-dashboard-added", folder)
             await click(d, app.account == nil ? 930 : 867, 57)
             shoot(d, "live-week", folder)
             let reread = StudyStore(url: studyFile)

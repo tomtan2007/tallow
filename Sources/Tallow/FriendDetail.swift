@@ -108,9 +108,9 @@ struct FriendDetail: View {
         let study = friend.study(calendar: model.study.calendar), list = study.sessions(on: day), hours = Hours([day], study: study)
         Text(verbatim: detail ?? day.start().formatted(.dateTime.weekday(.wide).month(.wide).day())).foregroundStyle(detail == nil ? Theme.ink : Theme.quiet)
             .fontWeight(detail == nil ? .semibold : .regular).lineLimit(1).padding(.top, 28)
-        ZStack(alignment: .top) {
+        VStack(spacing: 0) {
             HourGrid(hours: hours, day: day, calendar: study.calendar)
-            Timeline(study: study, today: model.today, now: model.now, day: day, hours: hours, thickness: 24, detail: $detail).padding(.top, HourGrid.labelHeight)
+            Timeline(study: study, today: model.today, now: model.now, day: day, hours: hours, thickness: 24, detail: $detail)
         }
         .frame(height: HourGrid.labelHeight + 48).padding(.top, 14)
         VStack(alignment: .leading, spacing: 0) {

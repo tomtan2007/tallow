@@ -11,6 +11,9 @@ import TallowCore
     private(set) var welcome: NSWindow?
     /// Nil when this build has no server. Then there is nothing to sign in to, and the timer simply works.
     let account: Account?
+    let updater: Updater
+    /// Turned off by the self-check, which must not contact GitHub.
+    var looksForUpdates = true
     private let webSignIn = WebSignIn()
     private let notifier = Notifier()
     private var watching: Timer?
@@ -44,6 +47,7 @@ import TallowCore
          vault: SessionVault = SessionVault(load: { Keychain.load() }, save: { Keychain.save($0) })) {
         account = server.map { Account(server: $0, vault: vault, defaults: defaults) }
         model = AppModel(defaults: defaults, study: StudyStore(url: studyFile))
+        updater = Updater(defaults: defaults)
     }
 
     /// Started by "Open at login", when nobody asked to see it.
@@ -64,7 +68,7 @@ import TallowCore
         popover.behavior = .transient
         popover.appearance = NSAppearance(named: .aqua)
         popover.delegate = self
-        let content = NSHostingController(rootView: PanelView(model: model, sounds: sounds) { [weak self] in self?.openDashboard() })
+        let content = NSHostingController(rootView: PanelView(model: model, sounds: sounds) { [weak self] in self?.openDashboard() }.environment(updater))
         content.sizingOptions = .preferredContentSize
         popover.contentViewController = content
 
@@ -96,6 +100,7 @@ import TallowCore
             RunLoop.main.add(timer, forMode: .common)
             sharing = timer
         }
+        if looksForUpdates { updater.start() }
         // Or the welcome window, when there is no one signed in.
         if !quietly { openDashboard() }
     }
@@ -142,7 +147,7 @@ import TallowCore
             window.backgroundColor = .white
             window.isReleasedWhenClosed = false
             window.delegate = self
-            let view = NSHostingView(rootView: WelcomeView(account: account, signIn: { [weak self] in await self?.signIn() }, finish: { [weak self] in self?.finishWelcome() }))
+            let view = NSHostingView(rootView: WelcomeView(account: account, signIn: { [weak self] in await self?.signIn() }, finish: { [weak self] in self?.finishWelcome() }).environment(updater))
             view.sizingOptions = []
             window.contentView = view
             window.setContentSize(WelcomeView.size)
@@ -153,6 +158,12 @@ import TallowCore
         welcome?.makeKeyAndOrderFront(nil)
         if isLocked { dashboard?.close() }
         NSApp.activate()
+    }
+
+    /// From the menu. The answer shows in the window this opens.
+    @objc func checkForUpdates() {
+        openDashboard()
+        Task { await updater.check() }
     }
 
     private func finishWelcome() {
@@ -238,7 +249,7 @@ import TallowCore
         if dashboard?.isVisible != true || page != .day {
             // Built fresh each time, so it opens on today.
             let view = NSHostingView(rootView: DashboardView(model: model, account: account, page: page, signIn: { [weak self] in self?.openWelcome() },
-                                                                  allowNotifications: { [weak self] in await self?.allowNotifications() ?? false }))
+                                                                  allowNotifications: { [weak self] in await self?.allowNotifications() ?? false }).environment(updater))
             view.sizingOptions = []
             dashboard?.contentView = view
         }
@@ -398,7 +409,7 @@ enum MainMenu {
             bar.addItem(item)
         }
         func item(_ title: String, _ action: Selector, _ key: String) -> NSMenuItem { NSMenuItem(title: title, action: action, keyEquivalent: key) }
-        add("Tallow", [item("Hide Tallow", #selector(NSApplication.hide(_:)), "h"), .separator(),
+        add("Tallow", [item("Check for Updates…", #selector(AppDelegate.checkForUpdates), ""), .separator(), item("Hide Tallow", #selector(NSApplication.hide(_:)), "h"), .separator(),
                        item("Quit Tallow", #selector(NSApplication.terminate(_:)), "q")])
         add("Edit", [item("Undo", Selector(("undo:")), "z"), item("Redo", Selector(("redo:")), "Z"), .separator(),
                      item("Cut", #selector(NSText.cut(_:)), "x"), item("Copy", #selector(NSText.copy(_:)), "c"),

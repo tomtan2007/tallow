@@ -42,10 +42,11 @@ private struct Problem: View {
 
 struct InkButtonStyle: ButtonStyle {
     var wide = false
+    var small = false
     @Environment(\.isEnabled) private var isEnabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.fontWeight(.semibold).foregroundStyle(Theme.paper)
-            .padding(.horizontal, 18).frame(maxWidth: wide ? .infinity : nil).frame(height: wide ? 44 : 36)
+            .padding(.horizontal, small ? 14 : 18).frame(maxWidth: wide ? .infinity : nil).frame(height: wide ? 44 : small ? 28 : 36)
             .background(Theme.ink.opacity(!isEnabled ? 0.35 : configuration.isPressed ? 0.6 : 1), in: Capsule())
             .contentShape(Capsule())
     }

@@ -33,6 +33,12 @@ The data is stored with [Supabase](https://supabase.com/privacy). It is used onl
 to show you and your friends the friends page. It is not sold, shared with advertisers or used for
 tracking.
 
+## Updates
+
+Once a day, Tallow asks GitHub for the latest release, and downloads it from GitHub if you
+click **Update**. Those requests carry no account or study data, though GitHub sees your IP
+address, as any website does. Turn off **Check for updates daily** in Settings to stop them.
+
 ## Removing your data
 
 On the friends page, click your handle and choose **Delete Account**. This removes

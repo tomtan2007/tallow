@@ -25,6 +25,13 @@ import TallowCore
                     sample(m); pass(760)
                 }
             }
+            let release = Release(Data(#"{"tag_name":"v1.3","html_url":"https://github.com/tomtan2007/tallow/releases","assets":[{"name":"Tallow.zip","browser_download_url":"https://github.com/tomtan2007/tallow/a.zip","digest":"sha256:\#(String(repeating: "0", count: 64))"}]}"#.utf8))!
+            for (name, state) in [("available", Updater.State.available(release)), ("installing", .installing(release)), ("failed", .failed("The download didn’t finish. Check your connection and try again.", release))] {
+                let updater = Updater(defaults: UserDefaults(suiteName: "tallow-snapshots-update")!, state: state)
+                shoot("update-\(name)", dark, folder, view: { AnyView(DashboardView(model: $0).frame(width: 980, height: 680).environment(updater)) }) { m, pass in sample(m); pass(760) }
+                shoot("update-settings-\(name)", dark, folder, view: { AnyView(SettingsView(model: $0, sounds: SoundPlayer(), onDone: {}).frame(width: 300, height: 1000).foregroundStyle(Theme.ink).environment(updater)) }) { _, _ in }
+                shoot("update-panel-\(name)", dark, folder, view: { AnyView(PanelView(model: $0, sounds: SoundPlayer()).environment(updater)) }) { _, _ in }
+            }
             shoot("friend-detail", dark, folder, view: { m in
                 let a = account(friends), id = UUID(uuidString: "00000000-0000-0000-0000-000000000002")!
                 return AnyView(FriendsView(model: m, account: a, signIn: {}, allowNotifications: { true }, opened: id)

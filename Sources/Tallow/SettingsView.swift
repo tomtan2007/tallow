@@ -6,6 +6,7 @@ struct SettingsView: View {
     @Bindable var model: AppModel
     let sounds: SoundPlayer
     let onDone: () -> Void
+    @Environment(Updater.self) private var updater: Updater?
     @State private var presets = ""
     @FocusState private var editingPresets: Bool
     @State private var opensAtLogin = SMAppService.mainApp.status == .enabled
@@ -22,6 +23,7 @@ struct SettingsView: View {
             }
             .padding([.horizontal, .top], 16)
             Form {
+                if updater?.offer != nil { Section { UpdateNote() } }
                 Section {
                     TextField("Presets", text: $presets, prompt: Text("5, 10, 25"))
                         .onSubmit(savePresets)
@@ -52,6 +54,15 @@ struct SettingsView: View {
                     Toggle("Show time left in the menu bar", isOn: $model.settings.showsTimeInMenuBar)
                     Toggle("Open at login", isOn: Binding(get: { opensAtLogin }, set: { setOpensAtLogin($0) }))
                     if let loginError { Text(loginError).font(.callout).foregroundStyle(Theme.quiet) }
+                    if let updater {
+                        @Bindable var updater = updater
+                        Toggle("Check for updates daily", isOn: $updater.checksDaily)
+                        LabeledContent("Version \(updater.version)") {
+                            if let offer = updater.offer { Text("\(offer.version) is available") }
+                            else if updater.state == .idle { Button("Check Now") { Task { await updater.check() } } }
+                        }
+                        if updater.offer == nil && updater.state != .idle { UpdateNote() }
+                    }
                     Button("Quit Tallow") { NSApp.terminate(nil) }
                 }
             }

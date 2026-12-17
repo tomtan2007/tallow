@@ -30,8 +30,10 @@ struct DashboardView: View {
             VStack(alignment: .leading, spacing: 28) {
                 MonthView(model: model, selected: day) { day = $0; page = .day }
                 SubjectList(study: study, week: study.week(containing: day))
+                    .frame(maxHeight: .infinity, alignment: .top)
+                UpdateNote().padding(.bottom, 24)
             }
-            .frame(width: 252)
+            .frame(width: 252, alignment: .leading)
             .padding(.leading, 28).padding(.trailing, 36)
             VStack(alignment: .leading, spacing: 0) {
                 header
@@ -253,7 +255,7 @@ private struct SubjectList: View {
 struct NameField: View {
     let name: String
     let prompt: String
-    var struck = false
+    var faded = false
     let save: (String) -> Void
     @State private var text = ""
     @FocusState private var editing: Bool
@@ -261,8 +263,7 @@ struct NameField: View {
     var body: some View {
         TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(Theme.quiet))
             .textFieldStyle(.plain)
-            .strikethrough(struck && !editing, color: Theme.quiet)
-            .foregroundStyle(struck && !editing ? Theme.quiet : Theme.ink)
+            .foregroundStyle(faded && !editing ? Theme.quiet : Theme.ink)
             .focused($editing)
             .onSubmit { editing = false }
             .onChange(of: name, initial: true) { if !editing { text = name } }
@@ -291,32 +292,31 @@ private struct DayView: View {
         let sessions = study.sessions(on: day)
         VStack(alignment: .leading, spacing: 0) {
             Total(seconds: study.seconds(on: day), note: detail ?? summary(sessions))
-            ZStack(alignment: .top) {
+            VStack(spacing: 0) {
                 let hours = Hours([day], study: study)
                 HourGrid(hours: hours, day: day, calendar: study.calendar)
-                Timeline(study: model.study, today: model.today, now: model.now, day: day, hours: hours, thickness: 24, detail: $detail)
-                    .padding(.top, HourGrid.labelHeight)
+                Timeline(study: model.study, today: model.today, now: model.now, day: day, hours: hours, thickness: 28, detail: $detail)
             }
             .frame(height: HourGrid.labelHeight + 48)
             .padding(.top, 30)
-            HStack(spacing: 8) {
+            HStack(spacing: Mark.gap) {
                 SubjectMenu(study: study, selected: newSubject) { newSubject = $0 }
                 TextField("New session", text: $newName, prompt: Text("Add a session").foregroundStyle(Theme.quiet))
                     .textFieldStyle(.plain).focused($adding).onSubmit(add)
                 if !newName.isEmpty { Button("Add", action: add).buttonStyle(QuietButtonStyle(on: true)) }
             }
-            .padding(.leading, 3).frame(height: 40)
+            .frame(height: 40)
             .overlay(alignment: .bottom) { (adding ? Theme.ink : Theme.line).frame(height: 1) }
             .padding(.top, 24)
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 22) {
                     if sessions.isEmpty {
                         Text(day < model.today ? "Nothing was recorded this day." : "Add what you want to study, then press play to time it.")
                             .foregroundStyle(Theme.quiet).padding(.top, 4)
                     }
                     ForEach(study.subjects.map(Optional.some) + [nil], id: \.?.id) { subject in
                         let group = sessions.filter { study.subject($0.subjectID)?.id == subject?.id }
-                        if !group.isEmpty { section(subject, group) }
+                        if !group.isEmpty { SubjectSection(model: model, day: day, subject: subject, sessions: group) { deleting = $0 } }
                     }
                 }
                 .padding(.vertical, 20).padding(.horizontal, 8)
@@ -347,71 +347,148 @@ private struct DayView: View {
         newName = ""
         adding = true
     }
+}
 
-    private func section(_ subject: Subject?, _ sessions: [StudySession]) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 8) {
-                Swatch.image(subject?.color).accessibilityHidden(true)
-                Text(subject.label).font(.body.weight(.semibold))
-                Button { newSubject = subject?.id; adding = true } label: { Image(systemName: "plus") }
-                    .buttonStyle(QuietButtonStyle())
+/// Pills and circles share one column, so every name starts on the same line.
+private enum Mark {
+    static let width: CGFloat = 18
+    static let gap: CGFloat = 12
+}
+
+/// A subject and its sessions, with a way to add another in place.
+private struct SubjectSection: View {
+    let model: AppModel
+    let day: Day
+    let subject: Subject?
+    let sessions: [StudySession]
+    let delete: (StudySession) -> Void
+    @State private var isAdding = false
+    @State private var newName = ""
+    @FocusState private var typing: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: Mark.gap) {
+                Swatch.image(subject?.color).frame(width: Mark.width).accessibilityHidden(true)
+                Text(subject.label).font(.body.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                Button { isAdding = true; typing = true } label: { Image(systemName: "plus") }
+                    .buttonStyle(QuietButtonStyle(rest: Theme.faint))
+                    .padding(.leading, -8)
                     .help("Add to \(subject.label)").accessibilityLabel("Add to \(subject.label)")
             }
-            ForEach(sessions) { row($0, subject) }
+            .frame(height: 30)
+            ForEach(sessions) { SessionRow(model: model, day: day, session: $0, subject: subject, delete: delete) }
+            if isAdding {
+                HStack(spacing: Mark.gap) {
+                    Circle().strokeBorder(Theme.faint, lineWidth: 1.25).frame(width: Mark.width, height: Mark.width).accessibilityHidden(true)
+                    TextField("New session in \(subject.label)", text: $newName, prompt: Text("Name this session").foregroundStyle(Theme.quiet))
+                        .textFieldStyle(.plain).focused($typing)
+                        // Stays open, so several can be added in a row.
+                        .onSubmit { if save() { typing = true } else { isAdding = false } }
+                        .onExitCommand { newName = ""; isAdding = false }
+                        .onAppear { typing = true }
+                        .onChange(of: typing) { _, now in if !now { save(); isAdding = false } }
+                }
+                .frame(height: SessionRow.height)
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func row(_ session: StudySession, _ subject: Subject?) -> some View {
-        let active = model.activeSession?.id == session.id
-        let seconds = study.seconds(of: session, on: day)
-        return HStack(spacing: 10) {
-            Button { study.edit(session.id) { $0.done.toggle() } } label: {
+    @discardableResult private func save() -> Bool {
+        guard !newName.trimmingCharacters(in: .whitespaces).isEmpty else { return false }
+        model.study.addSession(newName, subjectID: subject?.id, on: day)
+        newName = ""
+        return true
+    }
+}
+
+/// One session: done or not, its name, and its time. While it is being timed, the row itself is the timer's bar.
+private struct SessionRow: View {
+    static let height: CGFloat = 34
+    let model: AppModel
+    let day: Day
+    let session: StudySession
+    let subject: Subject?
+    let delete: (StudySession) -> Void
+    @State private var hovering = false
+
+    private var active: Bool { model.activeSession?.id == session.id }
+    private var canStart: Bool { !model.engine.isActive }
+
+    var body: some View {
+        let seconds = model.study.seconds(of: session, on: day)
+        HStack(spacing: Mark.gap) {
+            Button { model.study.edit(session.id) { $0.done.toggle() } } label: {
                 ZStack {
-                    Circle().fill(session.done ? subject.fill : .clear)
-                    Circle().strokeBorder(subject.edge, lineWidth: 1.25)
-                    if session.done { Image(systemName: "checkmark").font(.system(size: 9, weight: .bold)) }
+                    if session.done {
+                        Circle().fill(subject.fill)
+                        Image(systemName: "checkmark").font(.system(size: 9, weight: .bold))
+                    } else {
+                        Circle().strokeBorder(active || hovering ? Theme.ink : Theme.faint, lineWidth: 1.25)
+                    }
                 }
-                .frame(width: 18, height: 18).frame(width: 24, height: 32).contentShape(Rectangle())
+                .frame(width: Mark.width, height: Mark.width).frame(height: Self.height).contentShape(Rectangle().inset(by: -6))
             }
             .buttonStyle(.plain)
             .accessibilityLabel(session.done ? "Mark \(session.title) not done" : "Mark \(session.title) done")
-            NameField(name: session.name, prompt: "Untitled", struck: session.done) { name in
+            NameField(name: session.name, prompt: "Untitled", faded: session.done) { name in
                 model.edit(session: session.id) { $0.name = name.trimmingCharacters(in: .whitespaces) }
             }
             if active {
-                Text("\(TimeText.format(model.remaining)) left").monospacedDigit()
-            }
-            Text(seconds > 0 ? TimeText.short(seconds) : "").monospacedDigit().foregroundStyle(Theme.quiet)
-                .frame(minWidth: 52, alignment: .trailing)
-            if active {
                 Button { model.cancel() } label: { Image(systemName: "stop.fill") }
-                    .buttonStyle(QuietButtonStyle(on: true))
+                    .buttonStyle(QuietButtonStyle(on: true)).padding(.trailing, -6)
                     .help("Stop and keep the time so far").accessibilityLabel("Stop")
-                    .padding(.trailing, -8)
+                Text("\(TimeText.format(model.remaining)) left").monospacedDigit().fixedSize()
+                    .opacity(model.isPaused ? 0.65 : 1)
+                    .help("\(TimeText.short(seconds)) so far")
+            } else if seconds > 0 {
+                Text(TimeText.short(seconds)).monospacedDigit().foregroundStyle(Theme.quiet).fixedSize()
             }
+            // Always in the same place, so one spot starts, pauses and resumes. Empty while another session runs.
             Button { if active { model.togglePause() } else { model.start(session: session.id) } } label: {
                 Image(systemName: active && model.isRunning ? "pause.fill" : "play.fill")
             }
-            .buttonStyle(QuietButtonStyle(on: active))
-            .disabled(model.engine.isActive && !active)
-            .opacity(model.engine.isActive && !active ? 0.3 : 1)
+            .buttonStyle(QuietButtonStyle(on: active, rest: Theme.faint))
+            .disabled(!active && !canStart).opacity(active || canStart ? 1 : 0)
             .help(active ? (model.isRunning ? "Pause" : "Resume") : "Start timing")
             .accessibilityLabel(active ? (model.isRunning ? "Pause" : "Resume") : "Start timing \(session.title)")
+            .padding(.leading, -4).padding(.trailing, -4)
         }
+        .frame(height: Self.height)
         .padding(.horizontal, 8)
-        .background(active ? subject.fill.opacity(0.4) : .clear, in: RoundedRectangle(cornerRadius: 8))
+        .background { background.clipShape(RoundedRectangle(cornerRadius: 8)) }
         .padding(.horizontal, -8)
+        .animation(.easeOut(duration: 0.15), value: hovering)
+        .animation(.easeOut(duration: 0.15), value: session.done)
+        .animation(.easeOut(duration: 0.2), value: active)
+        .onHover { hovering = $0 }
         .contextMenu {
+            if canStart { Button("Start Timing") { model.start(session: session.id) } }
             Menu("Subject") {
-                ForEach(study.subjects) { s in Button(s.name) { model.edit(session: session.id) { $0.subjectID = s.id } } }
+                ForEach(model.study.subjects) { s in Button(s.name) { model.edit(session: session.id) { $0.subjectID = s.id } } }
                 Button("No Subject") { model.edit(session: session.id) { $0.subjectID = nil } }
             }
             if session.day < model.today && !session.done {
-                Button("Move to Today") { study.edit(session.id) { $0.day = model.today } }
+                Button("Move to Today") { model.study.edit(session.id) { $0.day = model.today } }
             }
             Button("Delete", role: .destructive) {
-                if session.seconds > 0 { deleting = session } else { study.deleteSession(session.id) }
+                if session.seconds > 0 { delete(session) } else { model.study.deleteSession(session.id) }
             }
+        }
+    }
+
+    @ViewBuilder private var background: some View {
+        if active {
+            GeometryReader { geo in
+                let left = model.engine.total > 0 ? max(0, min(1, model.remaining / model.engine.total)) : 0
+                ZStack(alignment: .leading) {
+                    subject.fill.opacity(0.28)
+                    subject.fill.opacity(0.5).frame(width: geo.size.width * left)
+                }
+            }
+        } else {
+            Theme.ink.opacity(hovering ? 0.03 : 0)
         }
     }
 }
@@ -444,7 +521,7 @@ struct Hours: Equatable {
     func position(_ hour: Int) -> CGFloat { CGFloat(hour - first) / CGFloat(24 - first) }
 }
 
-/// Fine vertical lines shared by every row, with the hours above them.
+/// The hours, above every lane that shares them.
 struct HourGrid: View {
     let hours: Hours
     let day: Day
@@ -454,16 +531,15 @@ struct HourGrid: View {
     var body: some View {
         GeometryReader { geo in
             ForEach(hours.marks, id: \.self) { hour in
-                let x = geo.size.width * hours.position(hour)
-                Theme.line.frame(width: 1, height: geo.size.height - Self.labelHeight).offset(x: x - 0.5, y: Self.labelHeight)
-                if hour < 24 {
-                    Text(Hours.date(hour, on: day, calendar).formatted(.dateTime.hour()))
-                        .font(.system(size: 11)).foregroundStyle(Theme.quiet).fixedSize()
-                        .frame(width: 60, alignment: hour == hours.first ? .leading : .center)
-                        .offset(x: hour == hours.first ? 0 : x - 30)
-                }
+                let x = geo.size.width * hours.position(hour), isFirst = hour == hours.first, isLast = hour == 24
+                // The ends line up with the lane's ends; the rest are centered on their hour.
+                Text(Hours.date(hour, on: day, calendar).formatted(.dateTime.hour()))
+                    .font(.system(size: 11)).foregroundStyle(Theme.quiet).fixedSize()
+                    .frame(width: 60, alignment: isFirst ? .leading : isLast ? .trailing : .center)
+                    .offset(x: isFirst ? 0 : isLast ? x - 60 : x - 30)
             }
         }
+        .frame(height: Self.labelHeight)
         .accessibilityHidden(true)
     }
 }
@@ -495,11 +571,19 @@ struct Timeline: View {
         GeometryReader { geo in
             let perSecond = geo.size.width / window.duration, middle = geo.size.height / 2
             ZStack(alignment: .topLeading) {
+                // The lane: a whole day, notched at the hours above it. Fainter for a day still to come.
+                Theme.track.opacity(day > today ? 0.4 : 0.8)
+                    .overlay(alignment: .topLeading) {
+                        ForEach(hours.marks.dropFirst().dropLast(), id: \.self) { hour in
+                            Theme.paper.frame(width: 1.5).offset(x: geo.size.width * hours.position(hour) - 0.75)
+                        }
+                    }
+                    .frame(height: thickness).clipShape(RoundedRectangle(cornerRadius: 6)).offset(y: middle - thickness / 2)
                 ForEach(blocks) { block in
                     let subject = study.subject(block.session.subjectID)
                     let width = max(4, block.span.seconds * perSecond - 1)
-                    RoundedRectangle(cornerRadius: min(5, width / 2)).fill(subject.fill)
-                        .overlay(RoundedRectangle(cornerRadius: min(5, width / 2)).strokeBorder(subject.edge, lineWidth: lit == block.id ? 1.5 : 0))
+                    RoundedRectangle(cornerRadius: min(6, width / 2)).fill(subject.fill)
+                        .overlay(RoundedRectangle(cornerRadius: min(6, width / 2)).strokeBorder(subject.edge, lineWidth: lit == block.id ? 1.5 : 0))
                         .frame(width: width, height: thickness)
                         .offset(x: block.span.start.timeIntervalSince(window.start) * perSecond, y: middle - thickness / 2)
                 }
@@ -545,7 +629,7 @@ private struct Total: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(TimeText.short(seconds)).font(.system(size: 44, weight: .light).monospacedDigit())
+            Text(TimeText.short(seconds)).font(.system(size: 44, weight: .light))
             Text(note).foregroundStyle(Theme.quiet).lineLimit(1)
         }
         .padding(.top, 14)
@@ -561,7 +645,7 @@ private struct WeekView: View {
     @State private var detail: String?
     @State private var hovered: Day?
 
-    private let labelWidth: CGFloat = 64, totalWidth: CGFloat = 68, rowHeight: CGFloat = 48
+    private let labelWidth: CGFloat = 76, totalWidth: CGFloat = 76, rowHeight: CGFloat = 44
 
     var body: some View {
         let study = model.study, hours = Hours(days, study: study)
@@ -571,18 +655,14 @@ private struct WeekView: View {
             VStack(alignment: .leading, spacing: 0) {
                 Total(seconds: all, note: detail ?? (studied == 0 ? "No study time this week"
                     : "\(TimeText.short(all / Double(studied))) a day over \(studied) \(studied == 1 ? "day" : "days")"))
-                ZStack(alignment: .top) {
-                    HourGrid(hours: hours, day: days[0], calendar: study.calendar)
-                        .padding(.leading, labelWidth).padding(.trailing, totalWidth)
-                    VStack(spacing: 0) {
-                        ForEach(days, id: \.self) { day in row(day, hours) }
-                    }
-                    .padding(.top, HourGrid.labelHeight + 4)
-                }
-                .padding(.top, 30)
+                HourGrid(hours: hours, day: days[0], calendar: study.calendar)
+                    .padding(.leading, labelWidth).padding(.trailing, totalWidth)
+                    .padding(.top, 30)
+                ForEach(days, id: \.self) { day in row(day, hours) }
             }
-            .padding(.bottom, 24)
+            .padding(.bottom, 24).padding(.horizontal, 8)
         }
+        .padding(.horizontal, -8)
         .scrollBounceBehavior(.basedOnSize)
     }
 
@@ -590,22 +670,32 @@ private struct WeekView: View {
         let seconds = model.study.seconds(on: day), isToday = day == model.today
         return HStack(spacing: 0) {
             Button { pick(day) } label: {
-                HStack(spacing: 6) {
-                    Text(day.start().formatted(.dateTime.weekday(.abbreviated))).foregroundStyle(isToday || hovered == day ? Theme.ink : Theme.quiet)
-                        .frame(width: 30, alignment: .leading)
-                    Text("\(day.day)").monospacedDigit().foregroundStyle(day > model.today && hovered != day ? Theme.quiet : Theme.ink)
+                HStack(spacing: 4) {
+                    Text(day.start().formatted(.dateTime.weekday(.abbreviated)))
+                        .foregroundStyle(isToday || hovered == day ? Theme.ink : Theme.quiet)
+                        .frame(width: 32, alignment: .leading)
+                    // Today is marked as it is in the calendar.
+                    Text("\(day.day)").monospacedDigit()
+                        .foregroundStyle(isToday ? Theme.paper : day > model.today && hovered != day ? Theme.quiet : Theme.ink)
+                        .frame(width: 24, height: 18)
+                        .background { if isToday { Capsule().fill(Theme.ink) } }
                 }
                 .fontWeight(isToday ? .semibold : .regular)
                 .frame(width: labelWidth, height: rowHeight, alignment: .leading)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain).help("Open this day")
-            Timeline(study: model.study, today: model.today, now: model.now, day: day, hours: hours, thickness: 20, detail: $detail)
+            .buttonStyle(.plain)
+            Timeline(study: model.study, today: model.today, now: model.now, day: day, hours: hours, thickness: 24, detail: $detail)
             Text(seconds > 0 ? TimeText.short(seconds) : "").monospacedDigit()
                 .fontWeight(isToday ? .semibold : .regular)
                 .frame(width: totalWidth, alignment: .trailing)
         }
         .frame(height: rowHeight)
-        .onHover { hovered = $0 ? day : nil }
+        .background { RoundedRectangle(cornerRadius: 8).fill(Theme.ink.opacity(hovered == day ? 0.03 : 0)).padding(.horizontal, -8) }
+        .contentShape(Rectangle())
+        .onTapGesture { pick(day) }
+        .onHover { inside in if inside { hovered = day } else if hovered == day { hovered = nil } }
+        .animation(.easeOut(duration: 0.15), value: hovered)
+        .help("Open this day")
     }
 }
