@@ -199,6 +199,7 @@ public final class Account {
         return hasLoaded ? .needsProfile : .loading
     }
 
+    public var user: UUID? { session?.user }
     /// The name on the Google account, as a starting point for a profile.
     public var suggestedName: String { session?.name ?? "" }
     public var friends: [Person] { people.filter { $0.status == .friend } }
@@ -345,11 +346,13 @@ public final class Account {
         }
     }
 
-    public func createProfile(handle: String, name: String) async {
+    public func createProfile(handle: String, name: String, photo: Data? = nil) async {
         guard let (handle, name) = checked(handle, name) else { return }
         await act {
             guard let user = self.session?.user else { return }
             try await self.post("rest/v1/profiles", ["id": user.uuidString, "handle": handle, "name": name])
+            // The profile matters more; a photo can be added again later.
+            if let photo { _ = try? await self.post("rest/v1/rpc/save_profile", ["new_handle": handle, "new_name": name, "new_bio": "", "new_photo": photo.base64EncodedString()]) }
             try await self.fetch()
             self.onNewProfile?()
         }

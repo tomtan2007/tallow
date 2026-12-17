@@ -38,17 +38,49 @@ import TallowCore
         return (reply as? HTTPURLResponse)?.value(forHTTPHeaderField: "Location").flatMap { URL(string: $0) }
     }
 
+    private static let tag = String(UUID().uuidString.prefix(6)).lowercased()
+
+    private static let play: (CGFloat, CGFloat) = (785, 132)
+
+    /// First launch, from the welcome window to the timer.
+    private static func welcome(_ app: AppDelegate, _ folder: URL) async {
+        guard let account = app.account else { return }
+        app.browser = browse
+        NSApp.activate(); await wait(0.5)
+        guard let w = app.welcome, w.isVisible else { return check("the welcome window opens first", false) }
+        check("the welcome window opens first", !app.popover.isShown && NSApp.activationPolicy() == .regular)
+        app.togglePanel(); await wait(0.4)
+        check("the menu bar leads back to it, not the timer", !app.popover.isShown && w.isVisible)
+        app.openDashboard(); await wait(0.4)
+        check("and so does the dashboard", app.dashboard == nil)
+        shoot(w, "live-welcome", folder)
+        await click(w, play.0, play.1); await wait(2.3)
+        shoot(w, "live-welcome-trying", folder)
+        check("trying the timer leaves the real one alone", !app.model.engine.isActive && app.model.study.sessions.isEmpty)
+        app.browser = { _ in throw URLError(.notConnectedToInternet) }
+        await click(w, 225, 448); await wait(0.6)
+        check("a failed sign-in says why (\(account.problem ?? ""))", account.stage == .signedOut && account.problem != nil)
+        shoot(w, "live-welcome-problem", folder)
+        app.browser = browse
+        await click(w, 225, 448); await wait(1.5)
+        check("signing in asks for a profile", account.stage == .needsProfile)
+        await fill(w, 240, 248, "Me \(tag)!")
+        if let picture = ProcessInfo.processInfo.environment["TALLOW_PICTURE"] {
+            Photos.choose = { URL(fileURLWithPath: picture) }
+            await click(w, 180, 294); await wait(0.4)
+        }
+        shoot(w, "live-welcome-profile", folder)
+        await click(w, 225, 460); await wait(1.5)
+        check("a profile is made, with a tidy handle (\(account.me?.handle ?? account.problem ?? ""))", account.me?.handle == "me\(tag)")
+        if ProcessInfo.processInfo.environment["TALLOW_PICTURE"] != nil { check("with its photo", account.photos.count == 1) }
+        shoot(w, "live-welcome-ready", folder)
+        await click(w, 225, 491); await wait(0.8)
+        check("finishing opens the timer in the menu bar", !w.isVisible && app.popover.isShown)
+    }
+
     private static func friends(_ app: AppDelegate, _ d: NSWindow, _ folder: URL) async {
         guard let account = app.account, let server = Server(url: ProcessInfo.processInfo.environment["TALLOW_SERVER"], key: "local") else { return }
-        app.browser = browse
         await click(d, 924, 57)
-        shoot(d, "live-friends-signed-out", folder)
-        await click(d, 395, 226); await wait(1)
-        check("signing in asks for a profile", account.stage == .needsProfile)
-        let tag = String(UUID().uuidString.prefix(6)).lowercased()
-        await fill(d, 450, 204, "Me \(tag)!")
-        await click(d, 362, 306); await wait(1)
-        check("a profile is made, with a tidy handle (\(account.me?.handle ?? account.problem ?? ""))", account.me?.handle == "me\(tag)")
         shoot(d, "live-friends-empty", folder)
 
         let other = Account(server: server, vault: memory(), defaults: defaults(named: suite + "-other"))
@@ -126,8 +158,23 @@ import TallowCore
         await fill(d, 450, 198, "nobody\(tag)"); key(d, "\r", 36); await wait(1)
         check("an unknown handle is explained (\(account.problem ?? "nothing shown"))", account.problem?.contains("No one") == true)
         shoot(d, "live-friends-problem", folder)
-        await account.deleteAccount(); await other.load()
-        check("deleting the account signs out and leaves the friend's list", account.stage == .signedOut && other.people.isEmpty)
+        NSApp.activate(); await wait(0.5)
+        await account.deleteAccount(); await wait(1); await other.load()
+        check("deleting the account shows the welcome window", app.welcome?.isVisible == true && !d.isVisible)
+        check("and leaves the friend's list", account.stage == .signedOut && other.people.isEmpty)
+        await account.signIn(browser: browse); await account.createProfile(handle: "again\(tag)", name: "Ana")
+        app.openDashboard(); await wait(1)
+        check("signing in opens it up", d.isVisible && app.welcome?.isVisible != true)
+        app.model.start(minutes: 25); await wait(0.5)
+        await account.signOut(); await wait(1)
+        check("signing out leaves a running timer alone", app.model.isRunning && d.isVisible && app.welcome?.isVisible != true)
+        NSApp.activate(); await wait(0.5)
+        app.model.cancel(); await wait(1)
+        check("then sign-in comes first again", app.welcome?.isVisible == true && !d.isVisible && NSApp.activationPolicy() == .regular)
+        app.openDashboard(); await wait(0.5)
+        check("the dashboard stays shut while signed out", !d.isVisible)
+        app.welcome?.performClose(nil); await wait(0.5)
+        check("closing the welcome window removes the Dock icon", app.welcome?.isVisible != true && NSApp.activationPolicy() == .accessory)
         await other.deleteAccount()
 
         Keychain.save(Data("one".utf8), "self-check"); Keychain.save(Data("two".utf8), "self-check")
@@ -142,6 +189,14 @@ import TallowCore
             let m = app.model
             m.settings.volume = 0
             app.ignoresOutsideClicks = true
+            if app.account == nil {
+                check("opening Tallow shows the dashboard", app.dashboard?.isVisible == true && NSApp.activationPolicy() == .regular)
+                app.dashboard?.close(); await wait(0.4)
+                _ = app.applicationShouldHandleReopen(NSApp, hasVisibleWindows: false); await wait(0.4)
+                check("and so does opening it again", app.dashboard?.isVisible == true && !app.popover.isShown)
+                app.dashboard?.close(); await wait(0.4)
+            }
+            await welcome(app, folder)
             // The panel closes when another app is in front, so wait for a turn with focus.
             for _ in 0..<10 where !(app.popover.isShown && NSApp.isActive) {
                 if app.popover.isShown { app.togglePanel(); await wait(0.5) }
@@ -228,7 +283,7 @@ import TallowCore
             let reread = StudyStore(url: studyFile)
             check("everything is saved to disk", reread.sessions == study.sessions && reread.subjects == study.subjects && !reread.sessions.isEmpty)
             await friends(app, d, folder)
-            d.performClose(nil)
+            app.account == nil ? d.performClose(nil) : d.close()
             await wait(0.5)
             check("closing it removes the Dock icon", !d.isVisible && NSApp.activationPolicy() == .accessory)
             try? FileManager.default.removeItem(at: studyFile.deletingLastPathComponent())

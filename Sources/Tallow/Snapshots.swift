@@ -7,6 +7,7 @@ import TallowCore
 @MainActor enum Snapshots {
     static func write(to folder: URL) {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        NSApplication.shared.applicationIconImage = NSImage(contentsOfFile: "Sources/Tallow/Resources/Tallow.icns")
         do {
             let dark = false, suffix = "light"
             shoot("idle-\(suffix)", dark, folder) { _, _ in }
@@ -18,7 +19,7 @@ import TallowCore
                 }
             }
             shoot("dashboard-empty", dark, folder, view: { AnyView(DashboardView(model: $0).frame(width: 980, height: 680)) }) { _, _ in }
-            for (name, reply) in [("friends", friends), ("friends-new", #"{"me":null,"people":[]}"#), ("friends-signed-out", nil)] {
+            for (name, reply) in [("friends", friends), ("friends-signed-out", nil)] {
                 let account = account(reply)
                 shoot(name, dark, folder, view: { AnyView(DashboardView(model: $0, account: account, page: .friends).frame(width: 980, height: 680)) }) { m, pass in
                     sample(m); pass(760)
@@ -29,6 +30,10 @@ import TallowCore
                 return AnyView(FriendsView(model: m, account: a, signIn: {}, allowNotifications: { true }, opened: id)
                     .padding(32).frame(width: 696, height: 680, alignment: .topLeading).foregroundStyle(Theme.ink).tint(Theme.ink))
             }) { m, pass in sample(m); pass(760) }
+            for (name, reply) in [("welcome", nil), ("welcome-profile", #"{"me":null,"people":[]}"#), ("welcome-ready", friends)] {
+                let account = account(reply)
+                shoot(name, dark, folder, view: { _ in AnyView(WelcomeView(account: account, signIn: {}, finish: {}).task { await account.load() }) }, wait: 1.5) { _, _ in }
+            }
             shoot("edit-profile", dark, folder, view: { m in
                 AnyView(FriendsView(model: m, account: account(friends), signIn: {}, allowNotifications: { true }, opened: UUID(uuidString: "00000000-0000-0000-0000-000000000000")!)
                     .padding(32).frame(width: 696, height: 680, alignment: .topLeading).foregroundStyle(Theme.ink).tint(Theme.ink))
@@ -116,7 +121,7 @@ import TallowCore
 
     private static func shoot(_ name: String, _ dark: Bool, _ folder: URL,
                               view: (AppModel) -> AnyView = { AnyView(PanelView(model: $0, sounds: SoundPlayer())) },
-                              setUp: (AppModel, (TimeInterval) -> Void) -> Void) {
+                              wait: TimeInterval = 0.3, setUp: (AppModel, (TimeInterval) -> Void) -> Void) {
         let suite = "tallow-snapshots"
         let defaults = UserDefaults(suiteName: suite)!
         defaults.removePersistentDomain(forName: suite)
@@ -128,7 +133,7 @@ import TallowCore
         window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         window.contentView = host
         window.layoutIfNeeded()
-        RunLoop.main.run(until: Date() + 0.3)
+        RunLoop.main.run(until: Date() + wait)
         guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return }
         host.cacheDisplay(in: host.bounds, to: rep)
         try? rep.representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent("\(name).png"))

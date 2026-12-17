@@ -1,9 +1,9 @@
 # Privacy
 
-Tallow works without an account. Until you sign in, it contacts no server and
-everything stays on your Mac.
+Tallow asks you to sign in with Google before you use it. Until you do, it contacts
+no server. Your full study history is kept on your Mac.
 
-## If you sign in to use friends
+## What signing in stores
 
 Signing in happens on Google's page in your browser, so Tallow never sees your
 Google password. Tallow's server stores:
@@ -30,7 +30,7 @@ Notifications about friends are made on your Mac. Who you are notified about is
 not sent anywhere.
 
 The data is stored with [Supabase](https://supabase.com/privacy). It is used only
-to show the friends page. It is not sold, shared with advertisers or used for
+to show you and your friends the friends page. It is not sold, shared with advertisers or used for
 tracking.
 
 ## Removing your data
@@ -38,7 +38,7 @@ tracking.
 On the friends page, click your handle and choose **Delete Account**. This removes
 your profile, photo, friendships and everything you shared from the server's database right away.
 Backups kept by Supabase may hold a copy until they expire. Your history on your
-Mac stays where it is.
+Mac stays where it is, and you can sign in again to get back to it.
 
 ## Questions
 

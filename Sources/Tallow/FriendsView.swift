@@ -5,16 +5,15 @@ import TallowCore
 struct FriendsView: View {
     let model: AppModel
     let account: Account
-    let signIn: () async -> Void
+    let signIn: () -> Void
     let allowNotifications: () async -> Bool
     @State var opened: UUID?
 
     var body: some View {
         Group {
             switch account.stage {
-            case .signedOut, .signingIn: SignedOut(account: account, signIn: signIn)
+            case .signedOut, .signingIn, .needsProfile: SignedOut(signIn: signIn)
             case .loading: Loading(account: account)
-            case .needsProfile: NewProfile(account: account)
             case .ready:
                 if let me = account.me, me.id == opened {
                     EditProfile(account: account, me: me) { opened = nil }
@@ -42,33 +41,25 @@ private struct Problem: View {
 }
 
 struct InkButtonStyle: ButtonStyle {
+    var wide = false
     @Environment(\.isEnabled) private var isEnabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.fontWeight(.semibold).foregroundStyle(Theme.paper)
-            .padding(.horizontal, 18).frame(height: 36)
+            .padding(.horizontal, 18).frame(maxWidth: wide ? .infinity : nil).frame(height: wide ? 44 : 36)
             .background(Theme.ink.opacity(!isEnabled ? 0.35 : configuration.isPressed ? 0.6 : 1), in: Capsule())
             .contentShape(Capsule())
     }
 }
 
+/// Seen only while a timer runs on after signing out.
 private struct SignedOut: View {
-    let account: Account
-    let signIn: () async -> Void
-
+    let signIn: () -> Void
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Study with friends").font(.system(size: 44, weight: .light))
-            Text("Friends see your name, how long you study each day, and when you’re studying. They see your sessions and subjects only if you choose them for full visibility.")
-                .foregroundStyle(Theme.quiet).frame(maxWidth: 420, alignment: .leading)
-            HStack(spacing: 8) {
-                Button("Sign in with Google") { Task { await signIn() } }
-                    .buttonStyle(InkButtonStyle()).disabled(account.stage == .signingIn)
-                if account.stage == .signingIn { Text("Finish signing in in your browser.").foregroundStyle(Theme.quiet) }
-            }
-            .padding(.top, 16)
-            Problem(account: account)
+        VStack(alignment: .leading, spacing: 20) {
+            Text("You’re signed out. Sign in to see your friends again.").foregroundStyle(Theme.quiet)
+            Button("Sign In", action: signIn).buttonStyle(InkButtonStyle())
         }
-        .padding(.top, 14)
+        .padding(.top, 24)
     }
 }
 
@@ -86,43 +77,6 @@ private struct Loading: View {
         }
         .padding(.top, 24)
     }
-}
-
-private struct NewProfile: View {
-    let account: Account
-    @State private var name = ""
-    @State private var handle = ""
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Choose a handle").font(.system(size: 44, weight: .light))
-            Text("Friends type it to find you. People you connect with also see your name.").foregroundStyle(Theme.quiet)
-            VStack(spacing: 0) {
-                field("Handle", "ana_studies", $handle).onChange(of: handle) { handle = Account.cleanHandle(handle) }
-                field("Name", "Your name", $name)
-            }
-            .frame(width: 360).padding(.top, 8)
-            Problem(account: account)
-            HStack(spacing: 8) {
-                Button("Create Profile", action: create).buttonStyle(InkButtonStyle()).disabled(account.isBusy || handle.count < 3)
-                Button("Sign Out") { Task { await account.signOut() } }.buttonStyle(QuietButtonStyle())
-            }
-            .padding(.top, 12)
-        }
-        .padding(.top, 14)
-        .onAppear { name = account.suggestedName }
-    }
-
-    private func field(_ label: String, _ prompt: String, _ text: Binding<String>) -> some View {
-        HStack {
-            Text(label).foregroundStyle(Theme.quiet).frame(width: 64, alignment: .leading)
-            TextField(label, text: text, prompt: Text(prompt).foregroundStyle(Theme.quiet)).textFieldStyle(.plain).onSubmit(create)
-        }
-        .frame(height: 40)
-        .overlay(alignment: .bottom) { Theme.line.frame(height: 1) }
-    }
-
-    private func create() { Task { await account.createProfile(handle: handle, name: name) } }
 }
 
 /// A whole row that can be opened.

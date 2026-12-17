@@ -8,7 +8,8 @@ import TallowCore
     private(set) var item: NSStatusItem!
     private(set) var floating: NSPanel?
     private(set) var dashboard: NSWindow?
-    /// Nil when this build has no server for friends.
+    private(set) var welcome: NSWindow?
+    /// Nil when this build has no server. Then there is nothing to sign in to, and the timer simply works.
     let account: Account?
     private let webSignIn = WebSignIn()
     private let notifier = Notifier()
@@ -45,7 +46,14 @@ import TallowCore
         model = AppModel(defaults: defaults, study: StudyStore(url: studyFile))
     }
 
+    /// Started by "Open at login", when nobody asked to see it.
+    private static var startedAtLogin: Bool {
+        guard let event = NSAppleEventManager.shared().currentAppleEvent, event.eventID == kAEOpenApplication else { return false }
+        return event.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
+        let quietly = Self.startedAtLogin
         NSApp.mainMenu = MainMenu.make()
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.target = self
@@ -77,6 +85,7 @@ import TallowCore
             watch.tolerance = 10
             RunLoop.main.add(watch, forMode: .common)
             watching = watch
+            watchSignIn(account)
             account.onNewProfile = { [weak self] in self?.shareSoon() }
             Task { await account.load(); await account.share(model) }
             // Keeps today's total fresh for friends, and catches anything missed while offline.
@@ -87,6 +96,69 @@ import TallowCore
             RunLoop.main.add(timer, forMode: .common)
             sharing = timer
         }
+        // Or the welcome window, when there is no one signed in.
+        if !quietly { openDashboard() }
+    }
+
+    // MARK: Signing in
+
+    /// Signing in comes first, but never interrupts a timer. Someone signed in earlier can work offline.
+    private var isLocked: Bool {
+        guard let account, model.engine.state == .idle else { return false }
+        return switch account.stage {
+        case .signedOut, .signingIn, .needsProfile: true
+        case .loading, .ready: false
+        }
+    }
+
+    /// Swaps the app for the welcome window, unless someone is working in another app.
+    private func lock() {
+        guard isLocked, NSApp.isActive, welcome?.isVisible != true || dashboard?.isVisible == true else { return }
+        openWelcome()
+    }
+
+    private func watchSignIn(_ account: Account) {
+        withObservationTracking { _ = account.stage } onChange: { [weak self] in
+            Task { @MainActor in
+                self?.lock()
+                self?.watchSignIn(account)
+            }
+        }
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) { lock() }
+
+    func openWelcome() {
+        guard let account else { return }
+        popover.performClose(nil)
+        if welcome?.isVisible != true {
+            let window = NSWindow(contentRect: NSRect(origin: .zero, size: WelcomeView.size),
+                                  styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
+            window.title = "Welcome to Tallow"
+            window.titleVisibility = .hidden
+            window.titlebarAppearsTransparent = true
+            window.isMovableByWindowBackground = false
+            window.appearance = NSAppearance(named: .aqua)
+            window.backgroundColor = .white
+            window.isReleasedWhenClosed = false
+            window.delegate = self
+            let view = NSHostingView(rootView: WelcomeView(account: account, signIn: { [weak self] in await self?.signIn() }, finish: { [weak self] in self?.finishWelcome() }))
+            view.sizingOptions = []
+            window.contentView = view
+            window.setContentSize(WelcomeView.size)
+            window.center()
+            welcome = window
+        }
+        NSApp.setActivationPolicy(.regular)
+        welcome?.makeKeyAndOrderFront(nil)
+        if isLocked { dashboard?.close() }
+        NSApp.activate()
+    }
+
+    private func finishWelcome() {
+        welcome?.close()
+        // Shows where Tallow lives by opening it there.
+        openPanel(takingFocus: true)
     }
 
     private func checkFriends() {
@@ -138,13 +210,15 @@ import TallowCore
 
     /// Opening the app again shows the panel, or the dashboard when that is open.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        if dashboard?.isVisible == true { openDashboard() } else { openPanel(takingFocus: true) }
+        if welcome?.isVisible == true { openWelcome() } else { openDashboard() }
         return false
     }
 
     // MARK: Dashboard
 
     func openDashboard(_ page: DashboardView.Page = .day) {
+        if isLocked { return openWelcome() }
+        welcome?.close()
         popover.performClose(nil)
         if dashboard == nil {
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 980, height: 680),
@@ -163,7 +237,7 @@ import TallowCore
         }
         if dashboard?.isVisible != true || page != .day {
             // Built fresh each time, so it opens on today.
-            let view = NSHostingView(rootView: DashboardView(model: model, account: account, page: page, signIn: { [weak self] in await self?.signIn() },
+            let view = NSHostingView(rootView: DashboardView(model: model, account: account, page: page, signIn: { [weak self] in self?.openWelcome() },
                                                                   allowNotifications: { [weak self] in await self?.allowNotifications() ?? false }))
             view.sizingOptions = []
             dashboard?.contentView = view
@@ -183,16 +257,19 @@ import TallowCore
     }
 
     func windowWillClose(_ notification: Notification) {
-        guard notification.object as? NSWindow === dashboard else { return }
-        minutes?.invalidate()
-        minutes = nil
-        NSApp.setActivationPolicy(.accessory)
+        let closing = notification.object as? NSWindow
+        if closing === dashboard {
+            minutes?.invalidate()
+            minutes = nil
+        }
+        // In the Dock only while a window is open.
+        if ![dashboard, welcome].contains(where: { $0 !== closing && $0?.isVisible == true }) { NSApp.setActivationPolicy(.accessory) }
     }
 
     // MARK: Panel
 
     @objc func togglePanel() {
-        if popover.isShown { popover.performClose(nil) } else { openPanel(takingFocus: true) }
+        if popover.isShown { popover.performClose(nil) } else if isLocked { openWelcome() } else { openPanel(takingFocus: true) }
     }
 
     private func openPanel(takingFocus: Bool) {
@@ -241,6 +318,8 @@ import TallowCore
         updateFloating()
         scheduleTick()
         shareSoon()
+        // After the change is done, as this may close the window it came from.
+        if isLocked { DispatchQueue.main.async { [weak self] in self?.lock() } }
     }
 
     private func scheduleTick() {

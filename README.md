@@ -28,8 +28,8 @@
   <img src="docs/images/hero.png" alt="Tallow's dashboard showing three hours of study on a timeline, with the menu bar timer counting down in front">
 </p>
 
-Tallow is free and open source, with no ads, tracking or limits. It works without
-an account. Sign in only if you want to add friends.
+Tallow is free and open source, with no ads, tracking or limits. You sign in with
+Google the first time, and after that the timer works offline too.
 
 ## Install
 
@@ -52,7 +52,14 @@ opens it. Run the same line again to update.
 > warns you about that for apps downloaded in a browser, but not for ones installed from
 > Terminal. If you'd rather not rely on either, [build Tallow yourself](#development).
 
-Tallow has no Dock icon. Look for the small pill in your menu bar.
+### Your first minute
+
+<p align="center">
+  <img src="docs/images/welcome.png" alt="The welcome window: what Tallow does, a button to continue with Google, and a timer to try beside a list of friends studying">
+</p>
+
+Try the timer, sign in with Google, and pick a name and handle. Opening Tallow shows your
+dashboard. Close it and Tallow stays in your menu bar, as a small pill.
 
 ## Features
 
@@ -97,17 +104,13 @@ Tallow has no Dock icon. Look for the small pill in your menu bar.
 - **Set up your profile.** Add a photo and a short bio, and change your name or handle whenever you like.
 - **Keep it among friends.** Only people you've accepted can see your photo and bio.
 
-> [!NOTE]
-> Friends is in testing, so Google sign-in works only for invited people. You can also
-> [run your own server](docs/friends.md). Everything else in Tallow works without it.
-
 ## Shortcuts
 
 | To do this | Do this |
 |---|---|
 | Start a time you typed | Press <kbd>Return</kbd> |
 | Pause or resume | Press <kbd>Space</kbd> |
-| Open the dashboard | Click the calendar button |
+| Open the dashboard | Open Tallow again, or click the calendar button |
 | Move between days or weeks | Press <kbd>⌘</kbd> <kbd>[</kbd> or <kbd>⌘</kbd> <kbd>]</kbd> |
 | Rename a session | Click its name in the dashboard |
 | Move or delete a session | Right-click it in the dashboard |
@@ -118,13 +121,22 @@ Tallow has no Dock icon. Look for the small pill in your menu bar.
 
 ## Privacy
 
-- **Without an account**, Tallow contacts no server. Your history stays in a file on your Mac.
-- **With an account**, friends see your profile, your daily totals and whether you're studying. Session names, subjects and study times are sent only while you've given at least one friend full visibility.
+- **Your history** stays in a file on your Mac.
+- **Tallow's server** gets your profile, your daily totals and whether you're studying, and shows them only to friends you've accepted. Session names, subjects and study times are sent only while you've given at least one friend full visibility.
 - **Deleting your account** removes your data from the server's database right away.
 
 [PRIVACY.md](PRIVACY.md) lists everything that is stored, and who can see it.
 
 ## Questions
+
+<details>
+<summary><strong>Why do I need to sign in?</strong></summary>
+<br>
+
+Your account holds your profile and friends. Tallow asks Google only for your email address,
+name and picture link. If you'd rather not have an account, [build Tallow yourself](#development)
+with `TallowServerURL` left empty in `Info.plist`. The timer and dashboard work without one.
+</details>
 
 <details>
 <summary><strong>Where is my study history kept?</strong></summary>
@@ -137,7 +149,7 @@ In `~/Library/Application Support/Tallow/study.json`. Copy that file to back it 
 <summary><strong>Why does macOS ask for my password after an update?</strong></summary>
 <br>
 
-Your friends sign-in is kept in your Mac's keychain. macOS treats each
+Your sign-in is kept in your Mac's keychain. macOS treats each
 version as a new app, so it asks before letting the new one read it. Choose **Always Allow**.
 </details>
 

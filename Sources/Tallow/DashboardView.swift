@@ -7,12 +7,12 @@ struct DashboardView: View {
     let model: AppModel
     /// Nil when this build has no server, which hides the friends page.
     let account: Account?
-    let signIn: () async -> Void
+    let signIn: () -> Void
     let allowNotifications: () async -> Bool
     @State private var day: Day
     @State private var page: Page
 
-    init(model: AppModel, account: Account? = nil, page: Page = .day, signIn: @escaping () async -> Void = {}, allowNotifications: @escaping () async -> Bool = { false }) {
+    init(model: AppModel, account: Account? = nil, page: Page = .day, signIn: @escaping () -> Void = {}, allowNotifications: @escaping () async -> Bool = { false }) {
         self.model = model
         self.account = account
         self.signIn = signIn

@@ -129,7 +129,7 @@ struct PanelView: View {
 }
 
 /// The time, and one line that says what it means.
-private struct ClockFace: View {
+struct ClockFace: View {
     let model: AppModel
     @State private var text = ""
     @State private var rejected = false

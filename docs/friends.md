@@ -1,7 +1,8 @@
 # Friends
 
 Friends need a server to hold accounts. Tallow uses a [Supabase](https://supabase.com)
-project with Google sign-in. A build without one hides the friends page.
+project with Google sign-in. A build without one hides the friends page
+and has no sign-in: leave `TallowServerURL` empty in `Info.plist`.
 
 ## Set up a server
 
@@ -21,8 +22,9 @@ project with Google sign-in. A build without one hides the friends page.
    those scripts decide who can see what. Tallow refuses to use a secret key.
 7. Run `./build.sh`.
 
-While the Google project is in testing, only the test users you list can sign in.
-Publish it in Google's settings to let anyone in.
+Tallow asks Google only for a name and email address. By
+[Google's rules](https://support.google.com/cloud/answer/15549945?hl=en), anyone can sign in to
+an app like that, even while its project is in testing.
 
 ## What is shared
 
