@@ -1,5 +1,6 @@
 #if DEBUG
 import AppKit
+import ImageIO
 import TallowCore
 
 /// Drives the real app with mouse and key events: `Tallow --self-check <folder for images>`.
@@ -8,10 +9,131 @@ import TallowCore
     private static var failures = 0
     static let studyFile = FileManager.default.temporaryDirectory.appending(path: "tallow-self-check-\(UUID().uuidString)/study.json")
 
-    static func defaults() -> UserDefaults {
+    static func defaults(named suite: String = suite) -> UserDefaults {
         let d = UserDefaults(suiteName: suite)!
         d.removePersistentDomain(forName: suite)
         return d
+    }
+
+    /// With TALLOW_SERVER set to a running Server/local.mjs, friends are checked too.
+    static func delegate() -> AppDelegate {
+        let server = Server(url: ProcessInfo.processInfo.environment["TALLOW_SERVER"], key: "local")
+        return AppDelegate(defaults: defaults(), studyFile: studyFile, server: server, vault: memory())
+    }
+
+    /// Never the real sign-in.
+    private static func memory() -> SessionVault {
+        final class Box { var data: Data? }
+        let box = Box()
+        return SessionVault(load: { box.data }, save: { box.data = $0 })
+    }
+
+    private final class Stay: NSObject, URLSessionTaskDelegate, Sendable {
+        func urlSession(_ s: URLSession, task: URLSessionTask, willPerformHTTPRedirection r: HTTPURLResponse, newRequest: URLRequest) async -> URLRequest? { nil }
+    }
+
+    /// Stands in for the browser: the local server sends people straight back.
+    private static func browse(_ url: URL) async throws -> URL? {
+        let (_, reply) = try await URLSession.shared.data(for: URLRequest(url: url), delegate: Stay())
+        return (reply as? HTTPURLResponse)?.value(forHTTPHeaderField: "Location").flatMap { URL(string: $0) }
+    }
+
+    private static func friends(_ app: AppDelegate, _ d: NSWindow, _ folder: URL) async {
+        guard let account = app.account, let server = Server(url: ProcessInfo.processInfo.environment["TALLOW_SERVER"], key: "local") else { return }
+        app.browser = browse
+        await click(d, 924, 57)
+        shoot(d, "live-friends-signed-out", folder)
+        await click(d, 395, 226); await wait(1)
+        check("signing in asks for a profile", account.stage == .needsProfile)
+        let tag = String(UUID().uuidString.prefix(6)).lowercased()
+        await fill(d, 450, 204, "Me \(tag)!")
+        await click(d, 362, 306); await wait(1)
+        check("a profile is made, with a tidy handle (\(account.me?.handle ?? account.problem ?? ""))", account.me?.handle == "me\(tag)")
+        shoot(d, "live-friends-empty", folder)
+
+        let other = Account(server: server, vault: memory(), defaults: defaults(named: suite + "-other"))
+        await other.signIn(browser: browse)
+        await other.createProfile(handle: "you\(tag)", name: "Ben Okafor")
+        _ = await other.addFriend("me\(tag)")
+        await account.load(); await wait(0.5)
+        shoot(d, "live-friends-request", folder)
+        await click(d, 861, 264); await wait(1)
+        check("Accept makes a friend", account.friends.map(\.name) == ["Ben Okafor"])
+        if let picture = ProcessInfo.processInfo.environment["TALLOW_PICTURE"] {
+            await click(d, 450, 280); await wait(0.4)
+            Photos.choose = { URL(fileURLWithPath: "/etc/hosts") }
+            await click(d, 480, 216); await wait(0.4)
+            shoot(d, "live-profile-bad-file", folder)
+            Photos.choose = { URL(fileURLWithPath: picture) }
+            await click(d, 480, 216); await wait(0.4)
+            await fill(d, 500, 318, "Mia Ruiz")
+            await fill(d, 500, 358, "You \(tag)")
+            await fill(d, 500, 397, "Finals on the 21st.")
+            await click(d, 379, 502); await wait(1.2)
+            check("a taken handle is explained, and nothing is saved (\(account.problem ?? ""))", account.problem?.contains("taken") == true && account.me?.name != "Mia Ruiz")
+            shoot(d, "live-profile-taken", folder)
+            await fill(d, 500, 358, "mia\(tag)")
+            await click(d, 379, 534); await wait(1.5)
+            check("name, handle and bio change (\(account.me?.handle ?? ""))", account.me?.name == "Mia Ruiz" && account.me?.handle == "mia\(tag)" && account.me?.bio == "Finals on the 21st.")
+            await other.load()
+            let photo = other.friends.first.flatMap { other.photos[$0.id] } ?? Data()
+            let details = CGImageSourceCreateWithData(photo as CFData, nil).flatMap { CGImageSourceCopyPropertiesAtIndex($0, 0, nil) as? [String: Any] } ?? [:]
+            check("a friend sees the photo, small and square (\(photo.count) bytes)", details["PixelWidth"] as? Int == 256 && details["PixelHeight"] as? Int == 256)
+            check("without its location or camera", !details.isEmpty && details["{GPS}"] == nil && !String(decoding: photo, as: UTF8.self).contains("SecretCam"))
+            shoot(d, "live-profile-saved", folder)
+            await click(d, 450, 280); await wait(0.4)
+            await click(d, 565, 216); await wait(0.3); await click(d, 379, 502); await wait(1.2)
+            check("the photo can be removed", account.me != nil && account.photos.isEmpty && account.me?.bio == "Finals on the 21st.")
+        }
+        app.model.start(minutes: 25); await wait(2.5)
+        await other.load()
+        check("starting a timer shows friends you're studying", other.friends.first?.isStudying(at: Date()) == true)
+        shoot(d, "live-friends", folder)
+        app.model.cancel(); await wait(2)
+        await other.load()
+        check("stopping it stops that", other.friends.first?.isStudying(at: Date()) == false)
+
+        var notes: [String] = []
+        app.allowNotifications = { true }
+        app.post = { title, body, _ in notes.append("\(title): \(body)") }
+        await click(d, 450, 336); await wait(0.4)
+        await click(d, 926, 222); await wait(1.2)
+        check("a friend can be given full visibility", account.friends.first?.seesMine == true)
+        await click(d, 926, 278); await wait(0.5)
+        check("and watched", account.watched.count == 1)
+        app.model.setFocusName("Essay plan"); app.model.start(minutes: 25); await wait(2.5)
+        await other.load()
+        check("they now see what you study (\(other.friends.first?.topic(at: Date()) ?? "nothing"))", other.friends.first?.topic(at: Date()) == "Essay plan")
+        app.model.cancel()
+
+        let theirs = AppModel(defaults: defaults(named: suite + "-theirs"), study: StudyStore(url: nil))
+        await other.setFullVisibility(true, for: other.friends[0])
+        theirs.study.addSubject("Chemistry"); theirs.setFocusSubject(theirs.study.subjects[0].id)
+        theirs.setFocusName("Lab report"); theirs.start(minutes: 25)
+        await other.share(theirs); await account.checkIn()
+        check("their start is announced (\(notes.last ?? "nothing"))", notes == ["Ben Okafor started studying: Lab report"])
+        await wait(1.5)
+        shoot(d, "live-friend-detail", folder)
+        theirs.togglePause(); await other.share(theirs); await account.checkIn()
+        check("their pause is not", notes.count == 1 && account.friends.first?.isAway(at: Date()) == true)
+        theirs.cancel(); await other.share(theirs); await account.checkIn()
+        check("their stop is (\(notes.last ?? "nothing"))", notes.count == 2 && notes[1].hasPrefix("Ben Okafor stopped studying"))
+        await click(d, 926, 222); await wait(1.2)
+        await other.load()
+        check("full visibility can be taken back", other.friends.first?.showsMe == false && other.friends.first?.study().sessions.isEmpty == true)
+        await click(d, 350, 91); await wait(0.4)
+        shoot(d, "live-friends-watched", folder)
+        await fill(d, 450, 198, "nobody\(tag)"); key(d, "\r", 36); await wait(1)
+        check("an unknown handle is explained (\(account.problem ?? "nothing shown"))", account.problem?.contains("No one") == true)
+        shoot(d, "live-friends-problem", folder)
+        await account.deleteAccount(); await other.load()
+        check("deleting the account signs out and leaves the friend's list", account.stage == .signedOut && other.people.isEmpty)
+        await other.deleteAccount()
+
+        Keychain.save(Data("one".utf8), "self-check"); Keychain.save(Data("two".utf8), "self-check")
+        check("the keychain keeps and replaces a sign-in", Keychain.load("self-check") == Data("two".utf8))
+        Keychain.save(nil, "self-check")
+        check("and forgets it", Keychain.load("self-check") == nil)
     }
 
     static func run(_ app: AppDelegate, saving folder: URL) {
@@ -101,10 +223,11 @@ import TallowCore
             check("the circle marks it done", study.sessions.first?.done == true)
             await fill(d, 150, 411, "Biology"); key(d, "\r", 36); await wait(0.4)
             check("a subject can be added", study.subjects.map(\.name) == ["Biology"])
-            await click(d, 930, 57)
+            await click(d, app.account == nil ? 930 : 867, 57)
             shoot(d, "live-week", folder)
             let reread = StudyStore(url: studyFile)
             check("everything is saved to disk", reread.sessions == study.sessions && reread.subjects == study.subjects && !reread.sessions.isEmpty)
+            await friends(app, d, folder)
             d.performClose(nil)
             await wait(0.5)
             check("closing it removes the Dock icon", !d.isVisible && NSApp.activationPolicy() == .accessory)

@@ -13,5 +13,8 @@
 	<key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
 	<key>LSUIElement</key><true/>
 	<key>NSHighResolutionCapable</key><true/>
+	<!-- The Supabase project for friends. See docs/friends.md. Use only the publishable key. -->
+	<key>TallowServerURL</key><string>https://rwzwrcfbapvufjhwuolj.supabase.co</string>
+	<key>TallowServerKey</key><string>sb_publishable_BHpROc8nRxushJKxIkRCBw_xioBNu35</string>
 </dict>
 </plist>

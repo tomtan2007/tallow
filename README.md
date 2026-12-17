@@ -1,115 +1,173 @@
 <p align="center">
-  <img src="docs/images/icon.png" width="112" alt="Tallow app icon: a black pill outline, two thirds filled with pale blue">
+  <img src="docs/images/icon.png" width="128" alt="Tallow app icon: a black pill outline, two thirds filled with pale blue">
 </p>
 
 <h1 align="center">Tallow</h1>
 
-<p align="center">A quiet, minimal study timer for the macOS menu bar.</p>
-
 <p align="center">
-  <img src="docs/images/panels.png" alt="Three Tallow panels: a named study session in blue, a focus round in pink and a short break in green">
+  <strong>A quiet study timer for your Mac's menu bar.</strong><br>
+  Time a session, see where your week went, and study alongside friends.
 </p>
 
-Set a time, start it and get back to work. The countdown sits in your menu bar,
-and Tallow opens itself when time is up. It is free, with no account, tracking,
-network access or limit on timers.
-
-## Features
-
-- **Set a time your way.** Drag the bar, type `25`, `1:30:00` or `1h 20m`, or click a preset.
-- **Stay in control.** Pause, add five minutes or cancel while it runs.
-- **Notice the end without being interrupted.** A sound plays and the panel opens, but keyboard focus stays in the app you are using.
-- **Work in rounds.** Pomodoro mode has adjustable focus and break lengths, and can start the next round for you.
-- **Keep it in sight.** An optional floating countdown stays above other windows.
-- **Read it by color.** Blue is a timer, pink is focus and green is a break. Subjects bring their own color.
-- **Close it safely.** A running timer picks up where it should be when you reopen the app.
-
-## Dashboard
-
-Name a session before you start it, and Tallow keeps track of the time you put in.
-
 <p align="center">
-  <img src="docs/images/dashboard-day.png" alt="The dashboard for one day: a month of pills, a timeline of study times, and sessions grouped by subject">
+  <img src="https://img.shields.io/badge/macOS-14%2B-000000?style=flat-square" alt="Requires macOS 14 or later">
+  <img src="https://img.shields.io/badge/Swift-6-000000?style=flat-square" alt="Written in Swift 6">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-000000?style=flat-square" alt="MIT license"></a>
 </p>
 
-- **Plan a day.** Add sessions, sort them by subject, press play to time one and tick it off when it is done.
-- **See when you studied.** The timeline shows each stretch of study, and pointing at one tells you what it was. Pauses and Pomodoro breaks are not counted.
-- **See the month at a glance.** Each day is a pill that fills toward your daily goal.
-- **Compare a week.** Week view lines up seven days, with your total and daily average.
-
-Your history stays on your Mac, in `~/Library/Application Support/Tallow/study.json`.
+<p align="center">
+  <a href="#install">Install</a> &nbsp;&nbsp;
+  <a href="#features">Features</a> &nbsp;&nbsp;
+  <a href="#shortcuts">Shortcuts</a> &nbsp;&nbsp;
+  <a href="#privacy">Privacy</a> &nbsp;&nbsp;
+  <a href="#questions">Questions</a>
+</p>
 
 <p align="center">
-  <img src="docs/images/dashboard-week.png" alt="The dashboard for one week, with a timeline for each day">
+  <img src="docs/images/hero.png" alt="Tallow's dashboard showing three hours of study on a timeline, with the menu bar timer counting down in front">
 </p>
+
+Tallow is free and open source, with no ads, tracking or limits. It works without
+an account. Sign in only if you want to add friends.
 
 ## Install
 
-You need macOS 14 or later, Xcode 16 or later, and Python 3 only if you want to
-regenerate the sounds. There is no prebuilt download, so build it from source:
+There is no ready-made download yet, so you build Tallow yourself. You need
+macOS 14 and Xcode 16, or later versions of either.
 
 ```bash
 git clone https://github.com/tomtan2007/tallow.git
 cd tallow
 ./build.sh
-```
-
-Then copy it to Applications and open it:
-
-```bash
 cp -R build/Tallow.app /Applications/
 open /Applications/Tallow.app
 ```
 
-Tallow has no Dock icon. Look for the small pill in the menu bar.
+Tallow has no Dock icon. Look for the small pill in your menu bar.
 
-## Use
+## Features
+
+### Start a timer in seconds
+
+<p align="center">
+  <img src="docs/images/timer.png" alt="Three timer panels: a named session in blue, a focus round in pink and a break in green">
+</p>
+
+- **Set it your way.** Drag the bar, pick a preset, or type `25`, `1:30:00` or `1h 20m`.
+- **Work in rounds.** Pomodoro mode has focus and break lengths you can change, and can start the next round for you.
+- **Finish without being interrupted.** A sound plays and the timer appears, but your typing stays in the app you're using.
+- **Keep it in sight.** A small floating countdown can stay above your other windows.
+- **Quit without losing your place.** A running timer picks up where it should be when you reopen Tallow.
+
+### See where your time went
+
+<p align="center">
+  <img src="docs/images/week.png" alt="The week view: seven days of study on a shared timeline, with a total of 11 hours 42 minutes">
+</p>
+
+- **Plan your day.** Name your sessions, sort them by subject and tick them off.
+- **See when you studied.** The timeline shows each stretch. Pauses and Pomodoro breaks aren't counted.
+- **Follow your month.** Each day is a pill that fills as you approach your daily goal.
+
+### Study with friends
+
+<p align="center">
+  <img src="docs/images/friends.png" alt="The friends page: who is studying now, and how long each friend has studied this week">
+</p>
+
+- **See who's studying.** Friends appear with their time for today and for the week.
+- **Know when they start.** Get a silent notification when a friend you choose starts or stops. Breaks don't count as stopping.
+- **Choose who sees more.** Friends see only your totals, unless you turn on full visibility for them.
+
+### Make it yours
+
+<p align="center">
+  <img src="docs/images/profiles.png" alt="A friend's page with their photo, bio and sessions, next to the page for editing your own profile">
+</p>
+
+- **Set up your profile.** Add a photo and a short bio, and change your name or handle whenever you like.
+- **Keep it among friends.** Only people you've accepted can see your photo and bio.
+
+> [!NOTE]
+> Friends is in testing, so Google sign-in works only for invited people. You can also
+> [run your own server](docs/friends.md). Everything else in Tallow works without it.
+
+## Shortcuts
 
 | To do this | Do this |
 |---|---|
+| Start a time you typed | Press <kbd>Return</kbd> |
+| Pause or resume | Press <kbd>Space</kbd> |
 | Open the dashboard | Click the calendar button |
-| Move between days or weeks | Click the arrows, or press Command-[ and Command-] |
+| Move between days or weeks | Press <kbd>⌘</kbd> <kbd>[</kbd> or <kbd>⌘</kbd> <kbd>]</kbd> |
 | Rename a session | Click its name in the dashboard |
-| Delete or re-sort a session | Right-click it in the dashboard |
-| Start a typed time | Press Return |
-| Pause or resume | Press Space, or click the round button |
-| Nudge the bar by a minute | Focus it, then use the arrow keys |
-| Switch to Pomodoro | Click **Pomodoro** while no timer is running |
+| Move or delete a session | Right-click it in the dashboard |
 | Show the floating countdown | Click the button beside the gear |
-| Change presets, sounds, rounds or the daily goal | Click the gear |
+| Edit your profile | Click your row on the Friends page |
+| Change presets, sounds or your daily goal | Click the gear |
 | Quit | Click the gear, then **Quit Tallow** |
 
-<p align="center">
-  <img src="docs/images/settings.png" width="620" alt="Tallow's settings, with presets and Pomodoro lengths, next to the floating countdown">
-</p>
+## Privacy
+
+- **Without an account**, Tallow contacts no server. Your history stays in a file on your Mac.
+- **With an account**, friends see your profile, your daily totals and whether you're studying. Session names, subjects and study times are sent only while you've given at least one friend full visibility.
+- **Deleting your account** removes your data from the server's database right away.
+
+[PRIVACY.md](PRIVACY.md) lists everything that is stored, and who can see it.
+
+## Questions
+
+<details>
+<summary><strong>Where is my study history kept?</strong></summary>
+<br>
+
+In `~/Library/Application Support/Tallow/study.json`. Copy that file to back it up.
+</details>
+
+<details>
+<summary><strong>Why does macOS ask for my password after an update?</strong></summary>
+<br>
+
+Your friends sign-in is kept in your Mac's keychain. Each build you make counts as a
+new app to macOS, so it asks before letting the new one read it. Choose **Always Allow**.
+</details>
+
+<details>
+<summary><strong>Why didn't I hear about a friend starting?</strong></summary>
+<br>
+
+Tallow has to be open and your Mac awake. News can take about a minute to arrive. Also
+check that notifications are on for Tallow in System Settings.
+</details>
+
+<details>
+<summary><strong>Can I use it on two Macs?</strong></summary>
+<br>
+
+Yes, but your history isn't synced between them. If both use the same account, friends
+see the total from whichever Mac changed last.
+</details>
+
+Something else? [Open an issue](https://github.com/tomtan2007/tallow/issues).
 
 ## Development
 
 Tallow is a Swift package with no third-party dependencies.
 
-| Path | Contents |
+| Folder | What's in it |
 |---|---|
-| `Sources/TallowCore` | Timer engine, time parsing, Pomodoro rounds, study history and saved settings |
-| `Sources/Tallow` | Menu bar item, panel, dashboard, floating countdown and sound |
-| `Tests` | Unit tests for `TallowCore` |
-| `Tools` | Scripts that draw the icon and synthesize the sounds |
-
-Run the unit tests:
-
-```bash
-swift test
-```
-
-Render every screen to PNG files:
+| `Sources/TallowCore` | Timer, time parsing, Pomodoro rounds, study history and accounts |
+| `Sources/Tallow` | Menu bar item, dashboard, friends, floating countdown and sounds |
+| `Server` | The friends database, its privacy tests and a local stand-in |
+| `Tests` | Unit tests |
+| `Tools` | Scripts that make the icon, the sounds and this page's pictures |
 
 ```bash
-swift run Tallow --snapshots snapshots
+swift test                               # Run the unit tests
+swift run Tallow --snapshots snapshots   # Draw every screen to PNG files
 ```
 
-`--self-check <folder>` drives a debug build with mouse and key events and prints
-the result of each check. Its sound checks need the binary to be inside an app bundle.
-
-The reasoning behind the design is in [docs/design.md](docs/design.md).
+Read more about [the design](docs/design.md) and [how friends works](docs/friends.md).
 
 ## License
 

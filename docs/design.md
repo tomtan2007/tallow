@@ -40,6 +40,14 @@ Pointing at a block describes it under the total.
   sidebar and the session list, and each block names its session on hover.
 - A history file that can't be read is set aside, never overwritten.
 
+## Friends
+Optional, and hidden when a build has no server. Friends see a name, daily totals
+and "studying now". What is being studied is shown only to friends chosen one by
+one, and the server enforces it. An eye marks the friends who can see yours, a bell
+the ones you are notified about. Notifications are silent, as you may be studying too. It is not a ranking: whoever
+is studying comes first. Everyone's pills share one scale, set by the busiest day
+on show. "Studying now" ends by itself when the timer would.
+
 ## Structure
 - `TallowCore`: time parsing, timer engine, Pomodoro rounds, saved settings, app
   model and study history. No UI, and the clock is injected for tests.

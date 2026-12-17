@@ -97,6 +97,14 @@ public final class StudyStore {
         sessions = file.sessions
     }
 
+    /// Someone else's study, for showing. Never saved.
+    init(subjects: [Subject], sessions: [StudySession], calendar: Calendar) {
+        url = nil
+        self.calendar = calendar
+        self.subjects = subjects
+        self.sessions = sessions
+    }
+
     public func save() {
         guard let url else { return }
         do {

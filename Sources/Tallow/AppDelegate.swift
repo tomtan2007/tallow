@@ -8,6 +8,17 @@ import TallowCore
     private(set) var item: NSStatusItem!
     private(set) var floating: NSPanel?
     private(set) var dashboard: NSWindow?
+    /// Nil when this build has no server for friends.
+    let account: Account?
+    private let webSignIn = WebSignIn()
+    private let notifier = Notifier()
+    private var watching: Timer?
+    private var watchActivity: NSObjectProtocol?
+    /// Replaced by the self-check, which must not ask for permission or show banners.
+    lazy var allowNotifications: () async -> Bool = { [notifier] in await notifier.allow() }
+    lazy var post: (String, String, UUID) -> Void = { [notifier] in notifier.post($0, $1, about: $2) }
+    private var sharing: Timer?
+    private var pendingShare: Task<Void, Never>?
     private let sounds = SoundPlayer()
     private var ticker: Timer?
     private var activity: NSObjectProtocol?
@@ -23,7 +34,14 @@ import TallowCore
         URL.applicationSupportDirectory.appending(path: "Tallow/study.json")
     }
 
-    init(defaults: UserDefaults = .standard, studyFile: URL = AppDelegate.studyFile) {
+    static var server: Server? {
+        func setting(_ key: String) -> String? { Bundle.main.object(forInfoDictionaryKey: key) as? String }
+        return Server(url: setting("TallowServerURL"), key: setting("TallowServerKey"))
+    }
+
+    init(defaults: UserDefaults = .standard, studyFile: URL = AppDelegate.studyFile, server: Server? = AppDelegate.server,
+         vault: SessionVault = SessionVault(load: { Keychain.load() }, save: { Keychain.save($0) })) {
+        account = server.map { Account(server: $0, vault: vault, defaults: defaults) }
         model = AppModel(defaults: defaults, study: StudyStore(url: studyFile))
     }
 
@@ -50,6 +68,70 @@ import TallowCore
             openPanel(takingFocus: false)
         }
         refresh()
+        if let account {
+            notifier.onOpen = { [weak self] in self?.openDashboard(.friends) }
+            account.onFriendChange = { [weak self] friend, started in self?.tell(friend, started) }
+            let watch = Timer(timeInterval: 60, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.checkFriends() }
+            }
+            watch.tolerance = 10
+            RunLoop.main.add(watch, forMode: .common)
+            watching = watch
+            account.onNewProfile = { [weak self] in self?.shareSoon() }
+            Task { await account.load(); await account.share(model) }
+            // Keeps today's total fresh for friends, and catches anything missed while offline.
+            let timer = Timer(timeInterval: 300, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.shareSoon(checkingIn: true) }
+            }
+            timer.tolerance = 30
+            RunLoop.main.add(timer, forMode: .common)
+            sharing = timer
+        }
+    }
+
+    private func checkFriends() {
+        guard let account else { return }
+        if account.watched.isEmpty {
+            if let watchActivity { ProcessInfo.processInfo.endActivity(watchActivity) }
+            watchActivity = nil
+            return
+        }
+        if watchActivity == nil {
+            // Without this, App Nap can hold the news back for many minutes. The Mac may still sleep.
+            watchActivity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "Watching for friends who start studying")
+        }
+        Task { await account.checkIn() }
+    }
+
+    private func tell(_ friend: Person, _ started: Bool) {
+        let today = friend.seconds(on: model.today)
+        if started {
+            post("\(friend.name) started studying", friend.topic(at: Date()) ?? "", friend.id)
+        } else {
+            post("\(friend.name) stopped studying", today >= 60 ? "\(TimeText.short(today)) today" : "", friend.id)
+        }
+    }
+
+    /// Waits a moment, so a burst of changes is sent once.
+    private func shareSoon(checkingIn: Bool = false) {
+        guard let account, account.stage != .signedOut, pendingShare == nil else { return }
+        pendingShare = Task {
+            try? await Task.sleep(for: .seconds(1))
+            pendingShare = nil
+            if checkingIn, account.stage == .loading { await account.load() }
+            await account.share(model)
+        }
+    }
+
+    /// Set by the self-check, which can't use a real browser.
+    var browser: ((URL) async throws -> URL?)?
+
+    private func signIn() async {
+        guard let account else { return }
+        let browser = browser ?? webSignIn.open
+        await account.signIn(browser: browser)
+        NSApp.activate()
+        await account.share(model)
     }
 
     func applicationWillTerminate(_ notification: Notification) { model.study.save() }
@@ -62,7 +144,7 @@ import TallowCore
 
     // MARK: Dashboard
 
-    func openDashboard() {
+    func openDashboard(_ page: DashboardView.Page = .day) {
         popover.performClose(nil)
         if dashboard == nil {
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 980, height: 680),
@@ -79,9 +161,10 @@ import TallowCore
             window.setFrameAutosaveName("dashboard")
             dashboard = window
         }
-        if dashboard?.isVisible != true {
+        if dashboard?.isVisible != true || page != .day {
             // Built fresh each time, so it opens on today.
-            let view = NSHostingView(rootView: DashboardView(model: model))
+            let view = NSHostingView(rootView: DashboardView(model: model, account: account, page: page, signIn: { [weak self] in await self?.signIn() },
+                                                                  allowNotifications: { [weak self] in await self?.allowNotifications() ?? false }))
             view.sizingOptions = []
             dashboard?.contentView = view
         }
@@ -157,6 +240,7 @@ import TallowCore
         drawStatusItem()
         updateFloating()
         scheduleTick()
+        shareSoon()
     }
 
     private func scheduleTick() {

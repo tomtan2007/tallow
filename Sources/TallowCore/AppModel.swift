@@ -94,6 +94,8 @@ public final class AppModel {
         engine.isActive && !isBreak ? study.session(focus.sessionID) : nil
     }
     public var isBreak: Bool { isPomodoro && sequence.round != .focus }
+    /// Paused, or between focus rounds: likely to be back.
+    var isAway: Bool { isPaused && !isBreak || isPomodoro && (isFinished || isBreak && engine.isActive) }
     public var endsAt: Date? {
         if case .running(let end) = engine.state { end } else { nil }
     }

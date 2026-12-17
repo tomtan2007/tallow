@@ -2,22 +2,33 @@ import SwiftUI
 import TallowCore
 
 struct DashboardView: View {
-    let model: AppModel
-    @State private var day: Day
-    @State private var showsWeek: Bool
+    enum Page { case day, week, friends }
 
-    init(model: AppModel, showsWeek: Bool = false) {
+    let model: AppModel
+    /// Nil when this build has no server, which hides the friends page.
+    let account: Account?
+    let signIn: () async -> Void
+    let allowNotifications: () async -> Bool
+    @State private var day: Day
+    @State private var page: Page
+
+    init(model: AppModel, account: Account? = nil, page: Page = .day, signIn: @escaping () async -> Void = {}, allowNotifications: @escaping () async -> Bool = { false }) {
         self.model = model
+        self.account = account
+        self.signIn = signIn
+        self.allowNotifications = allowNotifications
         _day = State(initialValue: model.today)
-        _showsWeek = State(initialValue: showsWeek)
+        _page = State(initialValue: page)
     }
+
+    private var showsWeek: Bool { page == .week }
 
     private var study: StudyStore { model.study }
 
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
             VStack(alignment: .leading, spacing: 28) {
-                MonthView(model: model, selected: day) { day = $0; showsWeek = false }
+                MonthView(model: model, selected: day) { day = $0; page = .day }
                 SubjectList(study: study, week: study.week(containing: day))
             }
             .frame(width: 252)
@@ -28,8 +39,10 @@ struct DashboardView: View {
                     Text("Your latest study time couldn’t be saved. Check that your disk isn’t full.")
                         .padding(.top, 12)
                 }
-                if showsWeek {
-                    WeekView(model: model, days: study.week(containing: day)) { day = $0; showsWeek = false }
+                if page == .friends, let account {
+                    FriendsView(model: model, account: account, signIn: signIn, allowNotifications: allowNotifications)
+                } else if showsWeek {
+                    WeekView(model: model, days: study.week(containing: day)) { day = $0; page = .day }
                 } else {
                     DayView(model: model, day: day).id(day)
                 }
@@ -50,27 +63,33 @@ struct DashboardView: View {
             Text(title).font(.title3.weight(.semibold)).lineLimit(1)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 12)
-            if day != model.today { Button("Today") { day = model.today }.buttonStyle(QuietButtonStyle()) }
-            Button { move(-1) } label: { Image(systemName: "chevron.left") }
-                .buttonStyle(QuietButtonStyle()).keyboardShortcut("[", modifiers: .command)
-                .help(showsWeek ? "Previous week" : "Previous day").accessibilityLabel(showsWeek ? "Previous week" : "Previous day")
-            Button { move(1) } label: { Image(systemName: "chevron.right") }
-                .buttonStyle(QuietButtonStyle()).keyboardShortcut("]", modifiers: .command)
-                .help(showsWeek ? "Next week" : "Next day").accessibilityLabel(showsWeek ? "Next week" : "Next day")
-            scopeButton("Day", week: false).padding(.leading, 8)
-            scopeButton("Week", week: true)
+            if page != .friends { arrows }
+            pageButton("Day", .day).padding(.leading, 8)
+            pageButton("Week", .week)
+            if account != nil { pageButton("Friends", .friends) }
         }
         .padding(.trailing, -7)
     }
 
-    private func scopeButton(_ name: String, week: Bool) -> some View {
-        Button(name) { showsWeek = week }
-            .buttonStyle(QuietButtonStyle(on: showsWeek == week))
-            .fontWeight(showsWeek == week ? .semibold : .regular)
-            .accessibilityAddTraits(showsWeek == week ? .isSelected : [])
+    @ViewBuilder private var arrows: some View {
+        if day != model.today { Button("Today") { day = model.today }.buttonStyle(QuietButtonStyle()) }
+        Button { move(-1) } label: { Image(systemName: "chevron.left") }
+            .buttonStyle(QuietButtonStyle()).keyboardShortcut("[", modifiers: .command)
+            .help(showsWeek ? "Previous week" : "Previous day").accessibilityLabel(showsWeek ? "Previous week" : "Previous day")
+        Button { move(1) } label: { Image(systemName: "chevron.right") }
+            .buttonStyle(QuietButtonStyle()).keyboardShortcut("]", modifiers: .command)
+            .help(showsWeek ? "Next week" : "Next day").accessibilityLabel(showsWeek ? "Next week" : "Next day")
+    }
+
+    private func pageButton(_ name: String, _ to: Page) -> some View {
+        Button(name) { page = to }
+            .buttonStyle(QuietButtonStyle(on: page == to))
+            .fontWeight(page == to ? .semibold : .regular)
+            .accessibilityAddTraits(page == to ? .isSelected : [])
     }
 
     private var title: String {
+        if page == .friends { return "Friends" }
         guard showsWeek else { return day.start().formatted(.dateTime.weekday(.wide).month(.wide).day()) }
         let week = study.week(containing: day)
         return (week[0].start()..<week[6].start()).formatted(.interval.month(.wide).day())
@@ -275,7 +294,7 @@ private struct DayView: View {
             ZStack(alignment: .top) {
                 let hours = Hours([day], study: study)
                 HourGrid(hours: hours, day: day, calendar: study.calendar)
-                Timeline(model: model, day: day, hours: hours, thickness: 24, detail: $detail)
+                Timeline(study: model.study, today: model.today, now: model.now, day: day, hours: hours, thickness: 24, detail: $detail)
                     .padding(.top, HourGrid.labelHeight)
             }
             .frame(height: HourGrid.labelHeight + 48)
@@ -400,7 +419,7 @@ private struct DayView: View {
 // MARK: Timeline
 
 /// The hours a timeline covers: 6 AM to midnight, or the whole day if any of it was studied before 6.
-private struct Hours: Equatable {
+struct Hours: Equatable {
     let first: Int
 
     @MainActor init(_ days: [Day], study: StudyStore) {
@@ -426,7 +445,7 @@ private struct Hours: Equatable {
 }
 
 /// Fine vertical lines shared by every row, with the hours above them.
-private struct HourGrid: View {
+struct HourGrid: View {
     let hours: Hours
     let day: Day
     let calendar: Calendar
@@ -450,8 +469,10 @@ private struct HourGrid: View {
 }
 
 /// When you studied on one day. Reports what is under the pointer.
-private struct Timeline: View {
-    let model: AppModel
+struct Timeline: View {
+    let study: StudyStore
+    let today: Day
+    let now: Date
     let day: Day
     let hours: Hours
     let thickness: CGFloat
@@ -465,25 +486,25 @@ private struct Timeline: View {
     }
 
     private var blocks: [Block] {
-        let all = model.study.sessions(on: day).flatMap { s in model.study.spans(of: s, on: day).map { (s, $0) } }
+        let all = study.sessions(on: day).flatMap { s in study.spans(of: s, on: day).map { (s, $0) } }
         return all.enumerated().map { Block(id: $0.offset, session: $0.element.0, span: $0.element.1) }
     }
 
     var body: some View {
-        let window = hours.window(day, model.study.calendar), blocks = blocks
+        let window = hours.window(day, study.calendar), blocks = blocks
         GeometryReader { geo in
             let perSecond = geo.size.width / window.duration, middle = geo.size.height / 2
             ZStack(alignment: .topLeading) {
                 ForEach(blocks) { block in
-                    let subject = model.study.subject(block.session.subjectID)
+                    let subject = study.subject(block.session.subjectID)
                     let width = max(4, block.span.seconds * perSecond - 1)
                     RoundedRectangle(cornerRadius: min(5, width / 2)).fill(subject.fill)
                         .overlay(RoundedRectangle(cornerRadius: min(5, width / 2)).strokeBorder(subject.edge, lineWidth: lit == block.id ? 1.5 : 0))
                         .frame(width: width, height: thickness)
                         .offset(x: block.span.start.timeIntervalSince(window.start) * perSecond, y: middle - thickness / 2)
                 }
-                if day == model.today, window.contains(model.now) {
-                    let x = model.now.timeIntervalSince(window.start) * perSecond
+                if day == today, window.contains(now) {
+                    let x = now.timeIntervalSince(window.start) * perSecond
                     Capsule().fill(Theme.ink).frame(width: 1.5, height: thickness + 10).offset(x: x - 0.75, y: middle - thickness / 2 - 5)
                     Circle().fill(Theme.ink).frame(width: 5, height: 5).offset(x: x - 2.5, y: middle - thickness / 2 - 8)
                 }
@@ -579,7 +600,7 @@ private struct WeekView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain).help("Open this day")
-            Timeline(model: model, day: day, hours: hours, thickness: 20, detail: $detail)
+            Timeline(study: model.study, today: model.today, now: model.now, day: day, hours: hours, thickness: 20, detail: $detail)
             Text(seconds > 0 ? TimeText.short(seconds) : "").monospacedDigit()
                 .fontWeight(isToday ? .semibold : .regular)
                 .frame(width: totalWidth, alignment: .trailing)
