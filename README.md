@@ -33,13 +33,24 @@ an account. Sign in only if you want to add friends.
 
 ## Install
 
-1. [**Download Tallow**](https://github.com/tomtan2007/tallow/releases/latest/download/Tallow.zip). It needs macOS 14 or later, and runs on Apple silicon and Intel.
-2. Open the zip, then drag Tallow to your Applications folder.
-3. Open Tallow. The first time, macOS says it can't check the app. Click **Done**, go to **System Settings > Privacy & Security**, and click **Open Anyway** next to Tallow.
+Tallow needs macOS 14 or later, and runs on Apple silicon and Intel. Paste this into Terminal:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/tomtan2007/tallow/main/install.sh | sh
+```
+
+The [install script](install.sh) puts the latest Tallow in your Applications folder and
+opens it. Run the same line again to update.
+
+**Or download it yourself:**
+
+1. [Download Tallow](https://github.com/tomtan2007/tallow/releases/latest/download/Tallow.zip), open the zip, and drag Tallow to your Applications folder.
+2. Open Tallow. The first time, macOS says it can't check the app. Click **Done**, go to **System Settings > Privacy & Security**, and click **Open Anyway** next to Tallow.
 
 > [!NOTE]
-> macOS shows that warning because Tallow isn't notarized, a check by Apple that needs a
-> paid developer account. If you'd rather not skip it, [build Tallow yourself](#development).
+> Tallow isn't notarized, a check by Apple that needs a paid developer account. macOS
+> warns you about that for apps downloaded in a browser, but not for ones installed from
+> Terminal. If you'd rather not rely on either, [build Tallow yourself](#development).
 
 Tallow has no Dock icon. Look for the small pill in your menu bar.
 
