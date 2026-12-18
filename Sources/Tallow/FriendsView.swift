@@ -277,7 +277,7 @@ private struct FriendsList: View {
                     }
                 }
                 HStack(spacing: 5) {
-                    if live != nil { Circle().fill(Theme.ink).frame(width: 6, height: 6) }
+                    if live != nil { Circle().fill(Theme.live).frame(width: 6, height: 6) }
                     Text(verbatim: live ?? (isAway ? "On a break" : nil) ?? note.map { "@\(handle) \($0)" } ?? "@\(handle)").font(.callout).lineLimit(1)
                         .foregroundStyle(live != nil ? Theme.ink : Theme.quiet)
                 }

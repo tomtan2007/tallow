@@ -212,7 +212,7 @@ private extension TryIt {
             VStack(alignment: .leading, spacing: 1) {
                 Text(verbatim: name)
                 HStack(spacing: 5) {
-                    if isLive { Circle().fill(Theme.ink).frame(width: 6, height: 6) }
+                    if isLive { Circle().fill(Theme.live).frame(width: 6, height: 6) }
                     Text(verbatim: note).font(.callout).lineLimit(1).foregroundStyle(isLive ? Theme.ink : Theme.quiet)
                 }
             }

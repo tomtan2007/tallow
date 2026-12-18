@@ -14,6 +14,8 @@ enum Theme {
     static let blue = Color(nsColor: NSColor(hex: 0xBFD9F7))
     static let pink = Color(nsColor: NSColor(hex: 0xF9CBD3))
     static let green = Color(nsColor: NSColor(hex: 0xBFE6CF))
+    /// The dot beside someone studying right now. Stronger than the pastels so a small dot reads.
+    static let live = Color(nsColor: NSColor(hex: 0x34C759))
 
     @MainActor static func accent(for model: AppModel) -> Color {
         if model.isBreak { return green }
