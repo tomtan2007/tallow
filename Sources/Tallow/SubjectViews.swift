@@ -24,9 +24,14 @@ extension SubjectColor {
     var edge: Color { Color(nsColor: nsEdge) }
 }
 
+extension SubjectColor {
+    /// Sessions with no subject wear the same blue as the timer does without one.
+    static let unsorted = SubjectColor.blue
+}
+
 extension Optional where Wrapped == Subject {
-    var fill: Color { self?.color.fill ?? Color(nsColor: NSColor(hex: 0xE2E2E2)) }
-    var edge: Color { self?.color.edge ?? Color(nsColor: NSColor(hex: 0x8A8A8A)) }
+    var fill: Color { (self?.color ?? .unsorted).fill }
+    var edge: Color { (self?.color ?? .unsorted).edge }
     var label: String { self?.name ?? "No subject" }
 }
 
@@ -35,8 +40,8 @@ enum Swatch {
     static func image(_ color: SubjectColor?) -> Image {
         Image(nsImage: NSImage(size: NSSize(width: 9, height: 15), flipped: false) { _ in
             let pill = NSBezierPath(roundedRect: NSRect(x: 0.75, y: 0.75, width: 7.5, height: 13.5), xRadius: 3.75, yRadius: 3.75)
-            (color?.nsFill ?? .white).setFill(); pill.fill()
-            (color?.nsEdge ?? NSColor(hex: 0x8A8A8A)).setStroke(); pill.lineWidth = 1.25; pill.stroke()
+            (color ?? .unsorted).nsFill.setFill(); pill.fill()
+            (color ?? .unsorted).nsEdge.setStroke(); pill.lineWidth = 1.25; pill.stroke()
             return true
         })
     }
